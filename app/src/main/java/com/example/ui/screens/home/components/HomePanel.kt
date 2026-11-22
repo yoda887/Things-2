@@ -1425,8 +1425,9 @@ private fun LazyItemScope.ProjectItemRow(
             onSwipeLeft = { onSwipeLeft(project) },
             onSwipeRight = { onSwipeRight(project, rowCenter) },
             enabled = !isEditing && dragDropState.draggedItemKey == null,
-            // В режиме выбора свайп вправо «Когда» не вызывает — как у задач
-            swipeRightEnabled = !isSelectionMode
+            // В режиме выбора свайп вправо — на синем фоне без календаря и закрывает режим выбора, как у задач
+            // (что сделать, решает onSwipeRight: ProjectSelectionState.swipeRight)
+            swipeRightPlain = isSelectionMode
         ) {
         // Подсветка поля названия проявляется и гаснет, а не включается разом (новый проект, «Готово»)
         val editAccent = ThingsTheme.colors.accent

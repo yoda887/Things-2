@@ -127,6 +127,11 @@ class ProjectSelectionState(private val keepsModeWhenEmpty: Boolean = false) {
     /** Выбранные проекты из [all]. */
     fun selected(all: List<Item>): List<Item> = all.filter { it.id in selectedIds }
 
+    /** Свайп вправо по проекту: в режиме выбора закрывает его, как у задач и в Things; иначе — «Когда». */
+    fun swipeRight(project: Item, origin: Offset?) {
+        if (isSelectionMode) exit() else openWhen(project, origin)
+    }
+
     fun openWhen(project: Item, origin: Offset?) {
         whenProject = project
         whenOrigin = origin

@@ -59,12 +59,15 @@ fun ProjectSwipeWhenDialog(
     )
 }
 
-private enum class ProjectBatchDialog { WHEN, MOVE, DELETE, COMPLETE, DEADLINE }
+private enum class ProjectBatchDialog { WHEN, MOVE, DELETE, COMPLETE, DEADLINE, TAGS, REPEAT }
 
 /**
  * Множественный выбор проектов на главном экране (свайп влево по проекту, как у задач): нижняя панель
- * действий и их диалоги — «Когда», «Переместить» (в область), «Удалить», «Завершить», «Срок»,
- * «Дублировать», «Поделиться». После действия режим выбора закрывается ([onDone]).
+ * действий и их диалоги — «Когда», «Переместить» (в область), «Удалить», «Завершить», «Теги», «Срок», «Повтор…»
+ * (выбран один проект), «Дублировать», «Поделиться». После действия режим выбора закрывается ([onDone]).
+ *
+ * Как в Things: «Удалить» — карточка над кнопкой с числом удаляемого; «Завершить» проекты с незавершёнными
+ * задачами — вопрос, выполнить их или отменить.
  */
 @Composable
 fun BoxScope.HomeProjectBatchLayer(
@@ -75,9 +78,15 @@ fun BoxScope.HomeProjectBatchLayer(
     areas: List<Area>,
     onEditProjects: (List<Item>, ProjectEdit) -> Unit,
     onDeleteProjects: (List<Item>) -> Unit,
-    onCompleteProjects: (List<Item>) -> Unit,
+    // Завершить проекты; true — их незавершённые задачи отменяются
+    onCompleteProjects: (List<Item>, Boolean) -> Unit,
     onDuplicateProjects: (List<Item>) -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    // Подзаголовки проектов — тоже удаляются с проектом, входят в число в карточке удаления
+    allHeadings: List<Item> = emptyList(),
+    tags: ProjectBatchTags? = null,
+    // Повтор одного выбранного проекта: правило и время напоминания
+    onMakeRepeating: (Item, com.example.domain.repeat.RepeatRule, Int?) -> Unit = { _, _, _ -> }
 ) {
     var dialog by remember { mutableStateOf<ProjectBatchDialog?>(null) }
     val context = LocalContext.current
@@ -90,11 +99,41 @@ fun BoxScope.HomeProjectBatchLayer(
         selectedCount = selected.size,
         onWhenClick = { dialog = ProjectBatchDialog.WHEN },
         onMoveClick = { dialog = ProjectBatchDialog.MOVE },
-        onDeleteClick = { dialog = ProjectBatchDialog.DELETE },
-        onCompleteClick = { dialog = ProjectBatchDialog.COMPLETE },
-        // Теги нескольким проектам сразу пока не назначаются
-        onSetTagsClick = null,
+        onDeleteClick = { dialog = if (dialog == ProjectBatchDialog.DELETE) null else ProjectBatchDialog.DELETE },
+        onCompleteClick = {
+            // Без незавершённых задач спрашивать нечего — проекты завершаются сразу
+            if (com.example.domain.lists.ProjectList.openTaskCount(selected.map { it.id }, allTasks.map { it.item }) == 0) {
+                onCompleteProjects(selected, false)
+                onDone()
+            } else {
+                dialog = ProjectBatchDialog.COMPLETE
+            }
+        },
+        onSetTagsClick = if (tags != null) { { dialog = ProjectBatchDialog.TAGS } } else null,
         onSetDeadlineClick = { dialog = ProjectBatchDialog.DEADLINE },
+        // Как в Things: повтор — только когда выбран один проект
+        onRepeatClick = if (selected.size == 1) { { dialog = ProjectBatchDialog.REPEAT } } else null,
+        deleteHighlighted = dialog == ProjectBatchDialog.DELETE,
+        deletePopover = {
+            // Как в Things: карточка над кнопкой «Удалить», с числом удаляемого вместе с проектом
+            val single = selected.singleOrNull()
+            val message = if (single != null) {
+                val count = com.example.domain.lists.ProjectList.contentCount(single.id, allTasks.map { it.item }, allHeadings)
+                if (count > 0) pluralStringResource(R.plurals.delete_project_popover_message_items, count, count)
+                else stringResource(R.string.delete_project_popover_message)
+            } else {
+                pluralStringResource(R.plurals.delete_projects_popover_message, selected.size, selected.size)
+            }
+            com.example.ui.components.ThingsConfirmPopover(
+                expanded = dialog == ProjectBatchDialog.DELETE,
+                message = message,
+                confirmText = if (single != null) stringResource(R.string.ui_delete_project)
+                else pluralStringResource(R.plurals.delete_projects_popover_confirm, selected.size, selected.size),
+                onConfirm = { onDeleteProjects(selected); finish() },
+                onDismiss = close,
+                above = true
+            )
+        },
         onDuplicateClick = { onDuplicateProjects(selected); onDone() },
         onShareClick = {
             val text = selected.joinToString("\n") { "• " + it.title }
@@ -150,23 +189,45 @@ fun BoxScope.HomeProjectBatchLayer(
             onDismissRequest = close,
             areasOnly = true
         )
-        ProjectBatchDialog.DELETE -> ThingsConfirmDialog(
-            title = stringResource(R.string.batch_delete_projects_title),
-            message = pluralStringResource(R.plurals.batch_delete_projects_message, selected.size, selected.size),
-            confirmText = stringResource(R.string.delete),
-            dismissText = stringResource(R.string.cancel),
-            onConfirm = { onDeleteProjects(selected); finish() },
+        // Карточка удаления — в кнопке «Удалить» панели (deletePopover выше)
+        ProjectBatchDialog.DELETE -> Unit
+        ProjectBatchDialog.COMPLETE -> ProjectCompleteChoice(
+            projectCount = selected.size,
+            openTaskCount = com.example.domain.lists.ProjectList.openTaskCount(selected.map { it.id }, allTasks.map { it.item }),
+            onChoose = { cancel -> onCompleteProjects(selected, cancel); finish() },
             onDismiss = close
         )
-        ProjectBatchDialog.COMPLETE -> ThingsConfirmDialog(
-            title = stringResource(R.string.batch_complete_projects_title),
-            message = pluralStringResource(R.plurals.batch_complete_projects_message, selected.size, selected.size),
-            confirmText = stringResource(R.string.project_complete),
-            dismissText = stringResource(R.string.cancel),
-            onConfirm = { onCompleteProjects(selected); finish() },
-            onDismiss = close,
-            destructive = false
-        )
+        ProjectBatchDialog.TAGS -> if (tags != null) {
+            // Отмечены теги, общие у всех выбранных; снятые снимаются у всех, добавленные — добавляются всем,
+            // остальные теги каждого проекта не трогаются
+            val common = remember(selected) { selected.map { it.tags.toSet() }.reduceOrNull { a, b -> a intersect b }.orEmpty() }
+            com.example.ui.screens.home.inlineeditor.dialogs.ThingsTagDialog(
+                activeTags = common.toList(),
+                allSavedTags = tags.allSavedTags,
+                allSavedTagObjects = tags.allSavedTagObjects,
+                onNewTagCreated = tags.onNewTagCreated,
+                onDeleteTag = tags.onDeleteTag,
+                onUpdateTag = tags.onUpdateTag,
+                onUpdateTagsOrder = tags.onUpdateTagsOrder,
+                onTagsSelected = { chosen ->
+                    val removed = common - chosen.toSet()
+                    val added = chosen.filter { it !in common }
+                    selected.forEach { project ->
+                        val next = project.tags.filter { it !in removed } + added.filter { it !in project.tags }
+                        if (next != project.tags) onEditProjects(listOf(project), ProjectEdit.Tags(next))
+                    }
+                },
+                onDismissRequest = finish
+            )
+        }
+        ProjectBatchDialog.REPEAT -> selected.singleOrNull()?.let { project ->
+            com.example.ui.screens.home.inlineeditor.dialogs.ThingsRepeatDialog(
+                task = project,
+                initialRule = null,
+                onDismissRequest = close,
+                onSave = { rule, reminderTime -> onMakeRepeating(project, rule, reminderTime); finish() }
+            )
+        }
         ProjectBatchDialog.DEADLINE -> DeadlineDatePickerDialog(
             initialSelectedDateMillis = selected.map { it.dueDate }.distinct().singleOrNull(),
             onDateSelected = { date -> onEditProjects(selected, ProjectEdit.Deadline(date)); finish() },
@@ -175,3 +236,13 @@ fun BoxScope.HomeProjectBatchLayer(
         null -> Unit
     }
 }
+
+/** Теги выбранных проектов: справочник тегов и правки в нём — как у тегов проекта на его экране */
+class ProjectBatchTags(
+    val allSavedTags: List<String>,
+    val allSavedTagObjects: List<com.example.data.model.Tag>,
+    val onNewTagCreated: (String, String?) -> Unit,
+    val onDeleteTag: (com.example.data.model.Tag) -> Unit,
+    val onUpdateTag: (com.example.data.model.Tag) -> Unit,
+    val onUpdateTagsOrder: (List<com.example.data.model.Tag>) -> Unit
+)

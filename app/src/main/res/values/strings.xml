@@ -348,4 +348,23 @@
     <string name="backup_error_server">Google Drive is temporarily unavailable. The app will try again later.</string>
     <string name="backup_offer_restore">There is a backup from %1$s on Google Drive. Restore your tasks from it on this phone?</string>
     <string name="settings_title">Settings</string>
+    <string name="batch_action_repeat">Repeat…</string>
+    <plurals name="complete_project_open_message">
+        <item quantity="one">There is still %d to-do in this project that you haven’t completed. What would you like to do with it?</item>
+        <item quantity="other">There are still %d to-dos in this project that you haven’t completed. What would you like to do with them?</item>
+    </plurals>
+    <plurals name="complete_projects_open_message">
+        <item quantity="one">There is still %d to-do in these projects that you haven’t completed. What would you like to do with it?</item>
+        <item quantity="other">There are still %d to-dos in these projects that you haven’t completed. What would you like to do with them?</item>
+    </plurals>
+    <string name="complete_open_mark_completed">Mark as Completed</string>
+    <string name="complete_open_mark_canceled">Mark as Canceled</string>
+    <plurals name="delete_projects_popover_message">
+        <item quantity="one">Are you sure you want to delete this %d project? The to-dos contained within it will also be deleted. This cannot be undone.</item>
+        <item quantity="other">Are you sure you want to delete these %d projects? The to-dos contained within them will also be deleted. This cannot be undone.</item>
+    </plurals>
+    <plurals name="delete_projects_popover_confirm">
+        <item quantity="one">Delete %d Project</item>
+        <item quantity="other">Delete %d Projects</item>
+    </plurals>
 </resources>

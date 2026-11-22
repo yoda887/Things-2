@@ -4,6 +4,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import com.example.ui.screens.home.components.FabMenuItem
 import com.example.ui.screens.home.components.FabMenuOverlay
 import com.example.ui.screens.home.components.HomeProjectBatchLayer
+import com.example.ui.screens.home.components.ProjectBatchTags
 import com.example.ui.screens.home.components.ProjectSelectionState
 import com.example.ui.screens.home.components.TaskSelectionState
 import com.example.ui.screens.home.components.ProjectSwipeWhenDialog
@@ -119,6 +120,8 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
     val allTags by viewModel.allTags.collectAsState()
     val allSavedTags by viewModel.allSavedTags.collectAsState()
     val allSavedTagObjects by viewModel.allSavedTagObjects.collectAsState()
+    // Подзаголовки — для числа удаляемого вместе с проектом в режиме выбора на главном экране
+    val homeHeadings by viewModel.headings.collectAsState()
     
     val isSyncing by viewModel.isSyncing.collectAsState()
     val syncError by viewModel.syncError.collectAsState()
@@ -529,7 +532,7 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
                         ThingsHomePanel(
                             isProjectSelectionMode = projectSelection.isSelectionMode,
                             selectedProjectIds = projectSelection.selectedIds,
-                            onProjectSwipeRight = projectSelection::openWhen,
+                            onProjectSwipeRight = projectSelection::swipeRight,
                             onProjectSwipeLeft = projectSelection::swipeSelect,
                             onToggleProjectSelection = projectSelection::toggle,
                             collapsedAreaIds = collapsedAreaIds,
@@ -595,9 +598,19 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
                             areas = areas,
                             onEditProjects = { list, edit -> list.forEach { viewModel.editProject(it, edit) } },
                             onDeleteProjects = { list -> list.forEach { viewModel.deleteProject(it) } },
-                            onCompleteProjects = { list -> list.forEach { viewModel.completeProject(it) } },
+                            onCompleteProjects = { list, cancel -> list.forEach { viewModel.completeProject(it, cancel) } },
                             onDuplicateProjects = { list -> list.forEach { viewModel.duplicateProject(it) } },
-                            onDone = projectSelection::exit
+                            onDone = projectSelection::exit,
+                            allHeadings = homeHeadings,
+                            tags = ProjectBatchTags(
+                                allSavedTags = allSavedTags,
+                                allSavedTagObjects = allSavedTagObjects,
+                                onNewTagCreated = { name, parentId -> viewModel.createTagInGroup(name, parentId) },
+                                onDeleteTag = viewModel::deleteTag,
+                                onUpdateTag = viewModel::updateTag,
+                                onUpdateTagsOrder = viewModel::updateTagsOrder
+                            ),
+                            onMakeRepeating = { project, rule, reminder -> viewModel.makeRepeating(project.id, rule, reminder) }
                         )
                         projectSelection.whenProject?.let { project ->
                             ProjectSwipeWhenDialog(

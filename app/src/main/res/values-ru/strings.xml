@@ -359,4 +359,31 @@
     <string name="backup_error_server">Google Drive временно недоступен. Приложение попробует позже.</string>
     <string name="backup_offer_restore">На Google Drive есть копия от %1$s. Восстановить из неё задачи на этом телефоне?</string>
     <string name="settings_title">Настройки</string>
+    <string name="batch_action_repeat">Повтор…</string>
+    <plurals name="complete_project_open_message">
+        <item quantity="one">В этом проекте ещё %d задача, которую вы не завершили. Что с ней сделать?</item>
+        <item quantity="few">В этом проекте ещё %d задачи, которые вы не завершили. Что с ними сделать?</item>
+        <item quantity="many">В этом проекте ещё %d задач, которые вы не завершили. Что с ними сделать?</item>
+        <item quantity="other">В этом проекте ещё %d задачи, которые вы не завершили. Что с ними сделать?</item>
+    </plurals>
+    <plurals name="complete_projects_open_message">
+        <item quantity="one">В этих проектах ещё %d задача, которую вы не завершили. Что с ней сделать?</item>
+        <item quantity="few">В этих проектах ещё %d задачи, которые вы не завершили. Что с ними сделать?</item>
+        <item quantity="many">В этих проектах ещё %d задач, которые вы не завершили. Что с ними сделать?</item>
+        <item quantity="other">В этих проектах ещё %d задачи, которые вы не завершили. Что с ними сделать?</item>
+    </plurals>
+    <string name="complete_open_mark_completed">Отметить выполненными</string>
+    <string name="complete_open_mark_canceled">Отметить отменёнными</string>
+    <plurals name="delete_projects_popover_message">
+        <item quantity="one">Вы уверены, что хотите удалить %d проект? Задачи в нём тоже будут удалены. Это действие нельзя отменить.</item>
+        <item quantity="few">Вы уверены, что хотите удалить эти %d проекта? Задачи в них тоже будут удалены. Это действие нельзя отменить.</item>
+        <item quantity="many">Вы уверены, что хотите удалить эти %d проектов? Задачи в них тоже будут удалены. Это действие нельзя отменить.</item>
+        <item quantity="other">Вы уверены, что хотите удалить эти %d проекта? Задачи в них тоже будут удалены. Это действие нельзя отменить.</item>
+    </plurals>
+    <plurals name="delete_projects_popover_confirm">
+        <item quantity="one">Удалить %d проект</item>
+        <item quantity="few">Удалить %d проекта</item>
+        <item quantity="many">Удалить %d проектов</item>
+        <item quantity="other">Удалить %d проекта</item>
+    </plurals>
 </resources>

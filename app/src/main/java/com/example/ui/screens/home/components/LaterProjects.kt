@@ -182,7 +182,7 @@ fun BoxScope.LaterProjectsLayer(
         areas = state.areas,
         onEditProjects = { list, edit -> list.forEach { onEvent(ThingsCategoryListEvent.EditProject(it, edit)) } },
         onDeleteProjects = { onEvent(ThingsCategoryListEvent.DeleteProjects(it)) },
-        onCompleteProjects = { list -> list.forEach { onEvent(ThingsCategoryListEvent.CompleteProject(it)) } },
+        onCompleteProjects = { list, cancel -> list.forEach { onEvent(ThingsCategoryListEvent.CompleteProject(it, cancel)) } },
         onDuplicateProjects = { onEvent(ThingsCategoryListEvent.DuplicateProjects(it)) },
         onDone = selection::exit
     )

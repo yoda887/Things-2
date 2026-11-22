@@ -1119,10 +1119,10 @@ class ThingsViewModel @Inject constructor(
         }
     }
 
-    /** Завершает проект вместе с его открытыми задачами. */
-    fun completeProject(project: Item) {
+    /** Завершает проект вместе с его открытыми задачами — выполненными или ([cancelOpenTasks]) отменёнными. */
+    fun completeProject(project: Item, cancelOpenTasks: Boolean = false) {
         viewModelScope.launch {
-            projectUseCases.completeProject(project, tasks.value.filter { it.item.projectId == project.id })
+            projectUseCases.completeProject(project, tasks.value.filter { it.item.projectId == project.id }, cancelOpenTasks)
         }
     }
 

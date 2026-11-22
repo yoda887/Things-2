@@ -47,6 +47,21 @@ class ProjectScreenTest {
     }
 
     @Test
+    fun openTaskCount_openTasksOfTheProjects_withoutTrashOrHeadings() {
+        val tasks = listOf(
+            task("open").item,
+            task("done", status = Item.STATUS_COMPLETED).item,
+            task("trashed").item.copy(trashed = true),
+            task("other", project = "x").item,
+            task("third", project = "y").item,
+            heading("h", 1)
+        )
+        assertEquals(1, ProjectList.openTaskCount(listOf("p"), tasks))
+        assertEquals(2, ProjectList.openTaskCount(listOf("p", "x"), tasks))
+        assertEquals(0, ProjectList.openTaskCount(emptyList(), tasks))
+    }
+
+    @Test
     fun headings_openOnlyInOrder() {
         val all = listOf(heading("h2", 2), heading("h1", 1), heading("done", 0, Item.STATUS_COMPLETED),
             heading("other", 0).copy(projectId = "x"))

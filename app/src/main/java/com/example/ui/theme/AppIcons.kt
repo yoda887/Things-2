@@ -551,6 +551,106 @@ object AppIcons {
         }.build()
     }
 
+    /*
+     * Иконки меню «⋯» режима выбора — тонкий контур, как в меню Things (Mark as Completed, Duplicate, Share).
+     * Цвет задаёт tint.
+     */
+    private const val MENU_ICON_STROKE = 1.6f
+
+    /** «Завершить» — квадрат со скруглёнными углами и галочкой внутри */
+    val MarkCompleted: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        ImageVector.Builder(
+            name = "MarkCompleted", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            val stroke = SolidColor(Color.Black)
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7f, 3.5f)
+                horizontalLineTo(17f)
+                arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.5f, 7f)
+                verticalLineTo(17f)
+                arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 17f, 20.5f)
+                horizontalLineTo(7f)
+                arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3.5f, 17f)
+                verticalLineTo(7f)
+                arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 7f, 3.5f)
+                close()
+            }
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8f, 12.2f)
+                lineTo(10.8f, 15f)
+                lineTo(16.2f, 9.2f)
+            }
+        }.build()
+    }
+
+    /** «Дублировать» — два квадрата: задний слева снизу, передний справа сверху с плюсом */
+    val Duplicate: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        ImageVector.Builder(
+            name = "Duplicate", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            val stroke = SolidColor(Color.Black)
+            // Задний квадрат — видна только его часть, не закрытая передним
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.5f, 8f)
+                horizontalLineTo(6.5f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = false, 3.5f, 11f)
+                verticalLineTo(17.5f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = false, 6.5f, 20.5f)
+                horizontalLineTo(13f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = false, 16f, 17.5f)
+                verticalLineTo(16.5f)
+            }
+            // Передний квадрат
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(10.5f, 3.5f)
+                horizontalLineTo(17.5f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.5f, 6.5f)
+                verticalLineTo(13.5f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 17.5f, 16.5f)
+                horizontalLineTo(10.5f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 7.5f, 13.5f)
+                verticalLineTo(6.5f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10.5f, 3.5f)
+                close()
+            }
+            // Плюс в переднем квадрате
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineCap = StrokeCap.Round) {
+                moveTo(14f, 7f)
+                verticalLineTo(13f)
+                moveTo(11f, 10f)
+                horizontalLineTo(17f)
+            }
+        }.build()
+    }
+
+    /** «Поделиться» — открытая сверху коробка и стрелка вверх из неё */
+    val Share: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        ImageVector.Builder(
+            name = "Share", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            val stroke = SolidColor(Color.Black)
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.5f, 9.5f)
+                horizontalLineTo(6.5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4.5f, 11.5f)
+                verticalLineTo(19.5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 6.5f, 21.5f)
+                horizontalLineTo(17.5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 19.5f, 19.5f)
+                verticalLineTo(11.5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 17.5f, 9.5f)
+                horizontalLineTo(15.5f)
+            }
+            path(stroke = stroke, strokeLineWidth = MENU_ICON_STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 15f)
+                verticalLineTo(2.5f)
+                moveTo(8.5f, 6f)
+                lineTo(12f, 2.5f)
+                lineTo(15.5f, 6f)
+            }
+        }.build()
+    }
+
     // Масштаб бирки в сетке 24 × 24 (общий для Tag и TagFilled)
     private const val TAG_SCALE = 1.1f
 

@@ -2340,7 +2340,7 @@ fun ThingsCategoryListPanel(
             onUpdateTag = { tag -> onEvent(ThingsCategoryListEvent.UpdateTag(tag)) },
             onUpdateTagsOrder = { tags -> onEvent(ThingsCategoryListEvent.UpdateTagsOrder(tags)) },
             onEditProject = { edit -> onEvent(ThingsCategoryListEvent.EditProject(project, edit)) },
-            onCompleteProject = { onEvent(ThingsCategoryListEvent.CompleteProject(it)) },
+            onCompleteProject = { p, cancel -> onEvent(ThingsCategoryListEvent.CompleteProject(p, cancel)) },
             onRepeatMove = { day -> requestRepeatMove(project.id, day) }
         )
     }

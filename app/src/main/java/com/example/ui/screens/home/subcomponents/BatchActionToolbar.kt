@@ -45,6 +45,7 @@ import com.example.ui.theme.AppIcons
 import com.example.ui.theme.dimens
 
 /** Радиус круглого отклика на нажатие кнопки панели */
+
 private val ICON_RIPPLE_RADIUS = 24.dp
 
 private const val DISABLED_ICON_ALPHA = 0.35f
@@ -82,7 +83,13 @@ fun BatchActionToolbar(
     // Среди выбранных есть повторяющиеся задачи: пауза, возобновить и остановить повтор у всех сразу
     onRepeatAction: ((com.example.ui.screens.home.components.RepeatAction) -> Unit)? = null,
     // «Когда», «Срок», «Теги», «Завершить» — только к задачам: выбраны одни подзаголовки — эти действия неактивны
-    taskActionsEnabled: Boolean = true
+    taskActionsEnabled: Boolean = true,
+    // «Повтор…» в меню «⋯» (проекты главного экрана, выбран ровно один); null — пункта нет
+    onRepeatClick: (() -> Unit)? = null,
+    // Открыто подтверждение удаления: кнопка «Удалить» подсвечена, как в Things
+    deleteHighlighted: Boolean = false,
+    // Карточка подтверждения удаления — ставится внутрь кнопки «Удалить», чтобы её хвостик смотрел на кнопку
+    deletePopover: @Composable () -> Unit = {}
 ) {
     var isMoreMenuExpanded by remember { mutableStateOf(false) }
     val isEnabled = selectedCount > 0
@@ -108,43 +115,43 @@ fun BatchActionToolbar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ThingsSpacing.L)
             ) {
-                // 1. When (Календарь)
-                CapsuleToolbarIconButton(
+                // «Когда», «Переместить», «Удалить», «⋯» — значками
+                CapsuleToolbarButton(
                     icon = AppIcons.Upcoming,
-                    contentDescription = stringResource(R.string.batch_action_when),
+                    label = stringResource(R.string.batch_action_when),
                     enabled = taskActions,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onWhenClick()
                     }
                 )
-
-                // 2. Move (Перемещение)
-                CapsuleToolbarIconButton(
+                CapsuleToolbarButton(
                     icon = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = stringResource(R.string.batch_action_move),
+                    label = stringResource(R.string.batch_action_move),
                     enabled = isEnabled,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onMoveClick()
                     }
                 )
-
-                // 3. Delete (Корзина)
-                CapsuleToolbarIconButton(
-                    icon = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.batch_action_delete),
-                    enabled = isEnabled,
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        onDeleteClick()
-                    }
-                )
-
-                // 4. More (Три точки с выпадающим меню)
                 Box {
-                    CapsuleToolbarIconButton(
+                    CapsuleToolbarButton(
+                        icon = Icons.Default.Delete,
+                        label = stringResource(R.string.batch_action_delete),
+                        enabled = isEnabled,
+                        highlighted = deleteHighlighted,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onDeleteClick()
+                        }
+                    )
+                    deletePopover()
+                }
+
+                Box {
+                    CapsuleToolbarButton(
                         icon = Icons.Default.MoreHoriz,
+                        label = null,
                         contentDescription = stringResource(R.string.batch_action_more),
                         enabled = isEnabled,
                         onClick = {
@@ -153,37 +160,28 @@ fun BatchActionToolbar(
                         }
                     )
 
+                    // Как в Things: «Завершить», «Теги», «Срок», «Повтор…» | «Дублировать» | «Поделиться»
                     ThingsDropdownMenu(
                         expanded = isMoreMenuExpanded,
                         onDismissRequest = { isMoreMenuExpanded = false }
                     ) {
-                        ThingsMenuItem(stringResource(R.string.batch_action_complete), Icons.Outlined.CheckCircleOutline, enabled = taskActions, onClick = {
+                        val pick: (() -> Unit) -> Unit = { action ->
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             isMoreMenuExpanded = false
-                            onCompleteClick()
-                        })
-                        if (onSetTagsClick != null) {
-                            ThingsMenuItem(stringResource(R.string.batch_action_set_tags), AppIcons.Tag, enabled = taskActions, onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                isMoreMenuExpanded = false
-                                onSetTagsClick()
-                            })
+                            action()
                         }
-                        ThingsMenuItem(stringResource(R.string.batch_action_set_deadline), AppIcons.Deadline, enabled = taskActions, onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            isMoreMenuExpanded = false
-                            onSetDeadlineClick()
-                        })
-                        ThingsMenuItem(stringResource(R.string.batch_action_duplicate), Icons.Outlined.ContentCopy, onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            isMoreMenuExpanded = false
-                            onDuplicateClick()
-                        })
-                        ThingsMenuItem(stringResource(R.string.batch_action_share), Icons.Outlined.Share, onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            isMoreMenuExpanded = false
-                            onShareClick()
-                        })
+                        ThingsMenuItem(stringResource(R.string.batch_action_complete), AppIcons.MarkCompleted, enabled = taskActions, onClick = { pick(onCompleteClick) })
+                        if (onSetTagsClick != null) {
+                            ThingsMenuItem(stringResource(R.string.batch_action_set_tags), AppIcons.Tag, enabled = taskActions, onClick = { pick(onSetTagsClick) })
+                        }
+                        ThingsMenuItem(stringResource(R.string.batch_action_set_deadline), AppIcons.Deadline, enabled = taskActions, onClick = { pick(onSetDeadlineClick) })
+                        if (onRepeatClick != null) {
+                            ThingsMenuItem(stringResource(R.string.batch_action_repeat), AppIcons.Repeat, onClick = { pick(onRepeatClick) })
+                        }
+                        com.example.ui.components.ThingsMenuDivider()
+                        ThingsMenuItem(stringResource(R.string.batch_action_duplicate), AppIcons.Duplicate, onClick = { pick(onDuplicateClick) })
+                        com.example.ui.components.ThingsMenuDivider()
+                        ThingsMenuItem(stringResource(R.string.batch_action_share), AppIcons.Share, onClick = { pick(onShareClick) })
                         if (onRepeatAction != null) {
                             com.example.ui.components.ThingsMenuDivider()
                             listOf(
@@ -194,11 +192,7 @@ fun BatchActionToolbar(
                                 ThingsMenuItem(
                                     stringResource(label), icon,
                                     destructive = action == com.example.ui.screens.home.components.RepeatAction.STOP,
-                                    onClick = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                        isMoreMenuExpanded = false
-                                        onRepeatAction(action)
-                                    }
+                                    onClick = { pick { onRepeatAction(action) } }
                                 )
                             }
                         }
@@ -210,33 +204,33 @@ fun BatchActionToolbar(
 }
 
 /**
- * Круглая кнопка действия на капсульной панели тулбара.
- * Соответствует размеру и эффекту нажатия из FloatingBottomCapsuleToolbar.
+ * Круглая кнопка действия на капсульной панели: только значок, подпись — для озвучки ([label] или
+ * [contentDescription]). [highlighted] — круглая подложка под кнопкой: открыто её подтверждение, как в Things.
  */
 @Composable
-private fun CapsuleToolbarIconButton(
+private fun CapsuleToolbarButton(
     icon: ImageVector,
-    contentDescription: String,
+    label: String?,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    contentDescription: String? = null,
+    highlighted: Boolean = false
 ) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .sizeIn(minWidth = MaterialTheme.dimens.minTouchTarget, minHeight = MaterialTheme.dimens.minTouchTarget)
             .clip(CircleShape)
+            .background(if (highlighted) ThingsTheme.colors.overlayControl else Color.Transparent)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = false, radius = ICON_RIPPLE_RADIUS)
-            ) {
-                onClick()
-            },
+            ) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = label ?: contentDescription,
             tint = if (enabled) ThingsTheme.colors.overlayContent else ThingsTheme.colors.overlayContent.copy(alpha = DISABLED_ICON_ALPHA),
             modifier = Modifier.size(ThingsIconSize.XL)
         )

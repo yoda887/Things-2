@@ -66,8 +66,8 @@ private const val CONFIRM_POPOVER_EXIT_SCALE = 0.2f
  * с хвостиком к кнопке, пояснение и одна капсула действия (`danger`). Кнопки отмены нет — нажатие мимо
  * карточки (или «Назад») закрывает её.
  *
- * Ставится внутрь кнопки, к которой относится: карточка встаёт под ней по центру, но не ближе
- * `ThingsSpacing.S` к краю экрана, а хвостик всегда смотрит на кнопку.
+ * Ставится внутрь кнопки, к которой относится: карточка встаёт под ней по центру ([above] — над ней, для кнопок
+ * нижней панели), но не ближе `ThingsSpacing.S` к краю экрана, а хвостик всегда смотрит на кнопку.
  *
  * Движение — как в эталоне: карточка появляется, когда меню, из которого её вызвали, уже закрылось, и
  * вырастает из хвостика; закрываясь, сжимается к нему и гаснет. [onConfirm] вызывается после того, как
@@ -79,7 +79,8 @@ fun ThingsConfirmPopover(
     message: String,
     confirmText: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    above: Boolean = false
 ) {
     val density = LocalDensity.current
     val margin = with(density) { ThingsSpacing.S.roundToPx() }
@@ -125,7 +126,7 @@ fun ThingsConfirmPopover(
 
     // Где под карточкой центр кнопки — его знает только расстановка окна, хвостик рисуется по нему
     var arrowCenterX by remember { mutableIntStateOf(0) }
-    val positionProvider = remember(margin, shadowRoomPx, gap) {
+    val positionProvider = remember(margin, shadowRoomPx, gap, above) {
         object : PopupPositionProvider {
             override fun calculatePosition(
                 anchorBounds: IntRect,
@@ -138,13 +139,15 @@ fun ThingsConfirmPopover(
                 val maxX = (windowSize.width - cardWidth - margin).coerceAtLeast(margin)
                 val x = (anchorX - cardWidth / 2).coerceIn(margin, maxX)
                 arrowCenterX = anchorX - x
-                return IntOffset(x - shadowRoomPx, anchorBounds.bottom + gap - shadowRoomPx)
+                val y = if (above) anchorBounds.top - gap - popupContentSize.height + shadowRoomPx
+                else anchorBounds.bottom + gap - shadowRoomPx
+                return IntOffset(x - shadowRoomPx, y)
             }
         }
     }
     val radius = ThingsTheme.shapes.floatingCard
-    val shape = remember(arrowCenterX, density, radius) {
-        PopoverShape(arrowCenterX.toFloat(), with(density) { radius.toPx() }, density)
+    val shape = remember(arrowCenterX, density, radius, above) {
+        PopoverShape(arrowCenterX.toFloat(), with(density) { radius.toPx() }, density, pointsDown = above)
     }
     val cardWidthPx = with(density) { CONFIRM_POPOVER_WIDTH.toPx() }
     Popup(
@@ -167,10 +170,10 @@ fun ThingsConfirmPopover(
                     shadowElevation = ThingsElevation.CARD.toPx() * alpha.value
                     this.shape = shape
                     // Растёт из вершины хвостика и сжимается к ней
-                    transformOrigin = TransformOrigin((arrowCenterX / cardWidthPx).coerceIn(0f, 1f), 0f)
+                    transformOrigin = TransformOrigin((arrowCenterX / cardWidthPx).coerceIn(0f, 1f), if (above) 1f else 0f)
                 }
                 .background(ThingsTheme.colors.searchCard, shape)
-                .padding(top = CONFIRM_POPOVER_ARROW_HEIGHT)
+                .padding(top = if (above) ThingsSpacing.NONE else CONFIRM_POPOVER_ARROW_HEIGHT, bottom = if (above) CONFIRM_POPOVER_ARROW_HEIGHT else ThingsSpacing.NONE)
         ) {
             // Текст в эталоне отступает от края карточки почти вдвое дальше капсулы
             Text(
@@ -204,14 +207,115 @@ fun ThingsConfirmPopover(
     }
 }
 
+/** Одна из кнопок карточки выбора [ThingsChoicePopover] */
+data class ThingsPopoverChoice(val text: String, val onClick: () -> Unit)
+
 /**
- * Карточка со скруглёнными углами и хвостиком сверху, вершиной над [arrowCenterX]. Стороны хвостика — плавные
+ * Выбор во всплывающей карточке по центру экрана, как в Things при завершении проекта с незавершёнными задачами:
+ * светлая карточка без хвостика, пояснение и капсулы вариантов друг под другом. Кнопки отмены нет — нажатие мимо
+ * карточки (или «Назад») закрывает её ([onDismiss]).
+ *
+ * Движение — как у [ThingsConfirmPopover]: появляется, когда меню, из которого её вызвали, уже закрылось, и вырастает
+ * из центра; закрываясь, сжимается и гаснет. Выбранный вариант вызывается после того, как карточка ушла.
+ */
+@Composable
+fun ThingsChoicePopover(
+    expanded: Boolean,
+    message: String,
+    choices: List<ThingsPopoverChoice>,
+    onDismiss: () -> Unit
+) {
+    val density = LocalDensity.current
+    val shadowRoom = ThingsElevation.CARD
+    var shown by remember { mutableStateOf(false) }
+    // Нажатый вариант: карточка уходит, затем — его действие
+    var chosen by remember { mutableStateOf<ThingsPopoverChoice?>(null) }
+    val scale = remember { Animatable(CONFIRM_POPOVER_ENTER_SCALE) }
+    val alpha = remember { Animatable(0f) }
+
+    LaunchedEffect(expanded, chosen) {
+        if (expanded && chosen == null) {
+            if (shown) return@LaunchedEffect
+            delay(ThingsMotion.FAST.toLong())
+            scale.snapTo(CONFIRM_POPOVER_ENTER_SCALE)
+            alpha.snapTo(0f)
+            shown = true
+            coroutineScope {
+                launch { scale.animateTo(1f, tween(ThingsMotion.BASE, easing = LinearOutSlowInEasing)) }
+                launch { alpha.animateTo(1f, tween(ThingsMotion.FAST, easing = LinearOutSlowInEasing)) }
+            }
+        } else if (shown) {
+            coroutineScope {
+                launch { scale.animateTo(CHOICE_POPOVER_EXIT_SCALE, tween(ThingsMotion.QUICK, easing = LinearOutSlowInEasing)) }
+                launch { alpha.animateTo(0f, tween(ThingsMotion.QUICK, easing = LinearOutSlowInEasing)) }
+            }
+            shown = false
+            chosen?.let { choice ->
+                chosen = null
+                choice.onClick()
+            }
+        }
+    }
+    if (!shown) return
+
+    val shape = ThingsTheme.shapes.floatingCardShape
+    Popup(
+        alignment = Alignment.Center,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(shadowRoom)
+                .width(CONFIRM_POPOVER_WIDTH)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    this.alpha = alpha.value
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                    shadowElevation = ThingsElevation.CARD.toPx() * alpha.value
+                    this.shape = shape
+                }
+                .background(ThingsTheme.colors.searchCard, shape)
+                .padding(top = ThingsSpacing.L_PLUS, bottom = ThingsSpacing.L)
+        ) {
+            Text(
+                text = message,
+                color = ThingsTheme.colors.textPrimary,
+                style = ThingsTheme.type.dialogBody,
+                modifier = Modifier.padding(horizontal = ThingsSpacing.XXL)
+            )
+            Spacer(modifier = Modifier.height(ThingsSpacing.L))
+            choices.forEach { choice ->
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = ThingsSpacing.L, vertical = ThingsSpacing.XS)
+                        .fillMaxWidth()
+                        .clip(ThingsTheme.shapes.capsuleShape)
+                        .background(ThingsTheme.colors.searchField)
+                        .clickable(enabled = chosen == null) { chosen = choice }
+                        .padding(vertical = ThingsSpacing.M),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = choice.text, color = ThingsTheme.colors.textPrimary, style = ThingsTheme.type.dialogBody)
+                }
+            }
+        }
+    }
+}
+
+/** Карточка выбора, уходя, сжимается к центру до этой доли и гаснет */
+private const val CHOICE_POPOVER_EXIT_SCALE = 0.8f
+
+/**
+ * Карточка со скруглёнными углами и хвостиком сверху (или, [pointsDown], снизу), вершиной над [arrowCenterX]. Стороны хвостика — плавные
  * кривые: у основания они сливаются с краем карточки, вершина скруглена, как у всплывающих карточек iOS.
  */
 private class PopoverShape(
     private val arrowCenterX: Float,
     private val radius: Float,
-    private val density: Density
+    private val density: Density,
+    private val pointsDown: Boolean = false
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val arrowW = with(this.density) { CONFIRM_POPOVER_ARROW_WIDTH.toPx() }
@@ -237,6 +341,13 @@ private class PopoverShape(
             lineTo(0f, top + radius)
             arcTo(Rect(0f, top, d, top + d), 180f, 90f, false)
             close()
+        }
+        // Хвостик снизу — тот же контур, отражённый по вертикали
+        if (pointsDown) {
+            path.transform(androidx.compose.ui.graphics.Matrix().apply {
+                translate(0f, size.height)
+                scale(1f, -1f)
+            })
         }
         return Outline.Generic(path)
     }

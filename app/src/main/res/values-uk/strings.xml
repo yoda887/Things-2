@@ -359,4 +359,31 @@
     <string name="backup_error_server">Google Drive тимчасово недоступний. Застосунок спробує пізніше.</string>
     <string name="backup_offer_restore">На Google Drive є копія від %1$s. Відновити з неї завдання на цьому телефоні?</string>
     <string name="settings_title">Налаштування</string>
+    <string name="batch_action_repeat">Повтор…</string>
+    <plurals name="complete_project_open_message">
+        <item quantity="one">У цьому проєкті ще %d завдання, яке ви не завершили. Що з ним зробити?</item>
+        <item quantity="few">У цьому проєкті ще %d завдання, які ви не завершили. Що з ними зробити?</item>
+        <item quantity="many">У цьому проєкті ще %d завдань, які ви не завершили. Що з ними зробити?</item>
+        <item quantity="other">У цьому проєкті ще %d завдання, які ви не завершили. Що з ними зробити?</item>
+    </plurals>
+    <plurals name="complete_projects_open_message">
+        <item quantity="one">У цих проєктах ще %d завдання, яке ви не завершили. Що з ним зробити?</item>
+        <item quantity="few">У цих проєктах ще %d завдання, які ви не завершили. Що з ними зробити?</item>
+        <item quantity="many">У цих проєктах ще %d завдань, які ви не завершили. Що з ними зробити?</item>
+        <item quantity="other">У цих проєктах ще %d завдання, які ви не завершили. Що з ними зробити?</item>
+    </plurals>
+    <string name="complete_open_mark_completed">Позначити виконаними</string>
+    <string name="complete_open_mark_canceled">Позначити скасованими</string>
+    <plurals name="delete_projects_popover_message">
+        <item quantity="one">Ви впевнені, що хочете видалити %d проєкт? Завдання в ньому теж буде видалено. Цю дію не можна скасувати.</item>
+        <item quantity="few">Ви впевнені, що хочете видалити ці %d проєкти? Завдання в них теж буде видалено. Цю дію не можна скасувати.</item>
+        <item quantity="many">Ви впевнені, що хочете видалити ці %d проєктів? Завдання в них теж буде видалено. Цю дію не можна скасувати.</item>
+        <item quantity="other">Ви впевнені, що хочете видалити ці %d проєкту? Завдання в них теж буде видалено. Цю дію не можна скасувати.</item>
+    </plurals>
+    <plurals name="delete_projects_popover_confirm">
+        <item quantity="one">Видалити %d проєкт</item>
+        <item quantity="few">Видалити %d проєкти</item>
+        <item quantity="many">Видалити %d проєктів</item>
+        <item quantity="other">Видалити %d проєкту</item>
+    </plurals>
 </resources>

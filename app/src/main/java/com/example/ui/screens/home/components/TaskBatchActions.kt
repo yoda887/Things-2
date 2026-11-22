@@ -139,19 +139,17 @@ fun TaskBatchDialogs(
     }
 
     if (dialogs.completeOpen) {
-        // Как у проектов главного экрана: завершение проекта завершает и его открытые задачи
-        val count = state.allTasks.count { it.item.id in state.selectedTaskIds && com.example.domain.edits.MixedSelection.isProject(it.item) }
-        com.example.ui.components.ThingsConfirmDialog(
-            title = androidx.compose.ui.res.stringResource(com.example.R.string.batch_complete_projects_title),
-            message = androidx.compose.ui.res.pluralStringResource(com.example.R.plurals.batch_complete_projects_message, count, count),
-            confirmText = androidx.compose.ui.res.stringResource(com.example.R.string.project_complete),
-            dismissText = androidx.compose.ui.res.stringResource(com.example.R.string.cancel),
-            onConfirm = {
+        // Как в Things: у выбранных проектов есть незавершённые задачи — выполнить их или отменить
+        val projectIds = state.allTasks.filter { it.item.id in state.selectedTaskIds && com.example.domain.edits.MixedSelection.isProject(it.item) }
+            .map { it.item.id }
+        ProjectCompleteChoice(
+            projectCount = projectIds.size,
+            openTaskCount = com.example.domain.lists.ProjectList.openTaskCount(projectIds, state.allTasks.map { it.item }),
+            onChoose = { cancel ->
                 dialogs.completeOpen = false
-                onEvent(ThingsCategoryListEvent.BatchCompleteTasks(true))
+                onEvent(ThingsCategoryListEvent.BatchCompleteTasks(true, cancelOpenTasks = cancel))
             },
-            onDismiss = { dialogs.completeOpen = false },
-            destructive = false
+            onDismiss = { dialogs.completeOpen = false }
         )
     }
 

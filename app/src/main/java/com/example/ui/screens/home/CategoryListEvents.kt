@@ -167,7 +167,7 @@ fun handleCategoryListEvent(
 
         // ── Проекты и области ──
         is ThingsCategoryListEvent.EditProject -> viewModel.editProject(event.project, event.edit)
-        is ThingsCategoryListEvent.CompleteProject -> viewModel.completeProject(event.project)
+        is ThingsCategoryListEvent.CompleteProject -> viewModel.completeProject(event.project, event.cancelOpenTasks)
         is ThingsCategoryListEvent.DeleteProjects -> event.projects.forEach { viewModel.deleteProject(it) }
         is ThingsCategoryListEvent.DuplicateProjects -> event.projects.forEach { viewModel.duplicateProject(it) }
         is ThingsCategoryListEvent.DeleteProject -> {
@@ -222,7 +222,7 @@ fun handleCategoryListEvent(
         is ThingsCategoryListEvent.BatchCompleteTasks -> batch { selected ->
             val parts = com.example.domain.edits.MixedSelection.split(selected)
             viewModel.batchSetCompleted(parts.tasks, event.completed)
-            if (event.completed) parts.projects.forEach { viewModel.completeProject(it) }
+            if (event.completed) parts.projects.forEach { viewModel.completeProject(it, event.cancelOpenTasks) }
         }
         ThingsCategoryListEvent.BatchDeleteTasks -> batchWithHeadings { headings, selected ->
             val parts = com.example.domain.edits.MixedSelection.split(selected)

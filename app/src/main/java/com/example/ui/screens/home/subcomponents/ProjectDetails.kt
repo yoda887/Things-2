@@ -338,7 +338,8 @@ fun ProjectDialogs(
     onUpdateTag: (Tag) -> Unit,
     onUpdateTagsOrder: (List<Tag>) -> Unit,
     onEditProject: (ProjectEdit) -> Unit,
-    onCompleteProject: (Item) -> Unit,
+    // Завершить проект; true — его незавершённые задачи отменяются
+    onCompleteProject: (Item, Boolean) -> Unit,
     // Шаблон повторяющегося проекта: выбранный в «Когда» день — новый день ближайшего повтора (начало дня, мс)
     onRepeatMove: (Long) -> Unit = {}
 ) {
@@ -419,20 +420,16 @@ fun ProjectDialogs(
             onDismissRequest = onClose,
             areasOnly = true
         )
-        ProjectAction.COMPLETE -> {
-            val openCount = allTasks.count { it.item.projectId == project.id && it.item.status == Item.STATUS_OPEN }
-            ThingsConfirmDialog(
-                title = stringResource(R.string.project_complete_title),
-                message = pluralStringResource(R.plurals.project_complete_message_tasks, openCount, project.title, openCount),
-                confirmText = stringResource(R.string.project_complete),
-                dismissText = stringResource(R.string.cancel),
-                onConfirm = {
-                    onCompleteProject(project)
-                    onClose()
-                },
-                onDismiss = onClose
-            )
-        }
+        // Как в Things: незавершённые задачи — выполнить вместе с проектом или отменить
+        ProjectAction.COMPLETE -> com.example.ui.screens.home.components.ProjectCompleteChoice(
+            projectCount = 1,
+            openTaskCount = com.example.domain.lists.ProjectList.openTaskCount(listOf(project.id), allTasks.map { it.item }),
+            onChoose = { cancel ->
+                onCompleteProject(project, cancel)
+                onClose()
+            },
+            onDismiss = onClose
+        )
         else -> Unit
     }
 }

@@ -510,7 +510,8 @@ sealed interface ThingsCategoryListEvent {
     data class EditProject(val project: Item, val edit: ProjectEdit) : ThingsCategoryListEvent
     /** Новое название области */
     data class RenameArea(val area: Area, val title: String) : ThingsCategoryListEvent
-    data class CompleteProject(val project: Item) : ThingsCategoryListEvent
+    /** [cancelOpenTasks] — открытые задачи проекта отменяются, а не выполняются («Позначити скасованими») */
+    data class CompleteProject(val project: Item, val cancelOpenTasks: Boolean = false) : ThingsCategoryListEvent
     data class DuplicateProject(val project: Item) : ThingsCategoryListEvent
     /** Выбранные проекты («Пізніші проєкти»): удалить или дублировать, оставаясь на экране списка */
     data class DeleteProjects(val projects: List<Item>) : ThingsCategoryListEvent
@@ -568,7 +569,8 @@ sealed interface ThingsCategoryListEvent {
     object SelectAllTasks : ThingsCategoryListEvent
     object DeselectAllTasks : ThingsCategoryListEvent
     object ExitSelectionMode : ThingsCategoryListEvent
-    data class BatchCompleteTasks(val completed: Boolean) : ThingsCategoryListEvent
+    /** [cancelOpenTasks] — открытые задачи выбранных проектов отменяются, а не выполняются («Позначити скасованими») */
+    data class BatchCompleteTasks(val completed: Boolean, val cancelOpenTasks: Boolean = false) : ThingsCategoryListEvent
     object BatchDeleteTasks : ThingsCategoryListEvent
     object BatchDuplicateTasks : ThingsCategoryListEvent
     data class BatchScheduleTasks(val startDate: Long?, val isTonight: Boolean, val section: TaskSection) : ThingsCategoryListEvent
