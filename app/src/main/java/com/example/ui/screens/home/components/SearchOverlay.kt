@@ -545,6 +545,8 @@ fun ThingsSearchOverlay(
 
     val backdropAlpha = if (isMorphClosing) ((1f - dismissVal) * 0.45f).coerceIn(0f, 0.45f)
         else (morphRaw * 0.45f).coerceIn(0f, 0.45f)
+    val backdropColor = ThingsTheme.colors.scrim.copy(alpha = backdropAlpha)
+    com.example.ui.components.StatusBarTintLayer(com.example.ui.components.StatusBarTint.OVERLAY) { backdropColor }
     val closeButtonAlpha = if (isMorphClosing) (1f - dismissVal).coerceIn(0f, 1f)
         else (opacityProgress.value / 0.7f).coerceIn(0f, 1f)
     // Из поля стартового экрана ✕ раздвигается и отодвигает правый край поля

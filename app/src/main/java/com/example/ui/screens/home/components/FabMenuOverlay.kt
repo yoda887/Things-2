@@ -115,6 +115,9 @@ fun FabMenuOverlay(
     val surface = ThingsTheme.colors.overlaySurface
     val borderColor = ThingsTheme.colors.overlayContent.copy(alpha = ThingsAlpha.FAINT)
     val scrimColor = ThingsTheme.colors.scrim
+    com.example.ui.components.StatusBarTintLayer(com.example.ui.components.StatusBarTint.OVERLAY) {
+        scrimColor.copy(alpha = ThingsAlpha.SUBTLE * progress.value.coerceIn(0f, 1f) * fade.value)
+    }
     val plusPainter = rememberVectorPainter(Icons.Default.Add)
     val plusFilter = ColorFilter.tint(ThingsTheme.colors.onAccent)
     val fabRadiusPx = with(density) { fabSize.toPx() } / 2f

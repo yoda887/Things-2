@@ -278,6 +278,10 @@ fun QuickAddDialog(
     }
 
     BackHandler(onBack = handleDismiss)
+    val scrimColor = ThingsTheme.colors.scrim
+    com.example.ui.components.StatusBarTintLayer(com.example.ui.components.StatusBarTint.OVERLAY) {
+        scrimColor.copy(alpha = scrimAlpha.value)
+    }
 
 
     Box(

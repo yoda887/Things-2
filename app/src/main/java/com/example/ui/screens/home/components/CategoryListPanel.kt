@@ -1114,6 +1114,11 @@ fun ThingsCategoryListPanel(
         label = "backgroundColor"
     )
 
+    // Полоса под строкой состояния темнеет вместе с фоном списка (редактор задачи)
+    if (anyExpanded || bkgColor != ThingsTheme.colors.background) {
+        com.example.ui.components.StatusBarTintLayer(com.example.ui.components.StatusBarTint.BASE) { bkgColor }
+    }
+
     val toolbarHeightPx = with(density) { TOP_APP_BAR_HEIGHT.toPx() }
     val statusBarHeightPx = WindowInsets.statusBars.getTop(density)
     val toolbarExtraMarginPx = with(density) { TOOLBAR_EXTRA_MARGIN.toPx() }

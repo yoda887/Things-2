@@ -34,6 +34,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -398,15 +399,27 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
     // Отмеченные подряд задачи уходят из списков группой (CompletionBatch)
     val completionBatchScope = rememberCoroutineScope()
     val completionBatch = remember { com.example.ui.components.CompletionBatch(completionBatchScope) }
+    // Полоса под строкой состояния темнеет вместе с экраном (StatusBarTint)
+    val statusBarTint = remember { com.example.ui.components.StatusBarTint() }
+    val statusBarTopPx = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current)
     CompositionLocalProvider(
         LocalFabDragController provides fabDragController,
         com.example.ui.components.LocalCompletionBatch provides completionBatch,
+        com.example.ui.components.LocalStatusBarTint provides statusBarTint
     ) {
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor),
-        containerColor = backgroundColor,
+            .background(backgroundColor)
+            // Под содержимым: тулбар, уезжающий вверх, проходит поверх полосы
+            .drawBehind {
+                drawRect(
+                    statusBarTint.resolve(backgroundColor),
+                    size = androidx.compose.ui.geometry.Size(size.width, statusBarTopPx.toFloat())
+                )
+            },
+        // Фон — модификатором выше: свой фон Scaffold рисует поверх drawBehind и закрывал бы полосу
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         // [ИЗМЕНЕНИЕ]: Тулбары перенесены внутрь панелей (ThingsCategoryListPanel), 
         // чтобы индикатор поиска выезжал поверх них (Z-index/layering). 
         // Поэтому на уровне главного Scaffold тулбар больше не отображается.
