@@ -123,6 +123,19 @@ interface TaskDao {
     @Query("UPDATE items SET checklistItemsCount = :total, openChecklistItemsCount = :open WHERE id = :itemId")
     suspend fun updateChecklistCounters(itemId: String, total: Int, open: Int)
 
+    /**
+     * Счётчики пунктов чек-листа — по самим пунктам, только где они разошлись (ChecklistCounterRepair). Возвращает,
+     * у скольких задач исправлено.
+     */
+    @Query(
+        "UPDATE items SET " +
+            "checklistItemsCount = (SELECT COUNT(*) FROM checklist_items c WHERE c.itemId = items.id), " +
+            "openChecklistItemsCount = (SELECT COUNT(*) FROM checklist_items c WHERE c.itemId = items.id AND c.isCompleted = 0) " +
+            "WHERE checklistItemsCount != (SELECT COUNT(*) FROM checklist_items c WHERE c.itemId = items.id) " +
+            "OR openChecklistItemsCount != (SELECT COUNT(*) FROM checklist_items c WHERE c.itemId = items.id AND c.isCompleted = 0)"
+    )
+    suspend fun repairChecklistCounters(): Int
+
     /** Отметка «видели в «Сегодня»» — только это поле, остальное в задачах не трогается ([at] — не раньше прежней) */
     @Query("UPDATE items SET todaySeenAt = :at WHERE id IN (:ids) AND todaySeenAt < :at")
     suspend fun markTodaySeen(ids: List<String>, at: Long)

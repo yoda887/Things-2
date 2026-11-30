@@ -30,8 +30,12 @@ class ThingsApplication : Application(), Configuration.Provider {
     /** Синхронизация устройств через Google Drive: при запуске и после правок, пока приложение открыто */
     @Inject lateinit var syncAutoRun: com.example.data.sync.SyncAutoRun
 
+    /** Числа пунктов чек-листа в задачах — по самим пунктам (старый импорт записал их без пунктов) */
+    @Inject lateinit var checklistCounterRepair: com.example.data.local.ChecklistCounterRepair
+
     override fun onCreate() {
         super.onCreate()
+        checklistCounterRepair.start()
         syncAutoRun.start()
         reminderSync.start()
         repeatSync.start()
