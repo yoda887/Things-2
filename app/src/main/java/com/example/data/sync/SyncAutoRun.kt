@@ -45,7 +45,10 @@ class SyncAutoRun @Inject constructor(
 
             override fun onActivityStopped(activity: Activity) {
                 visibleActivities = (visibleActivities - 1).coerceAtLeast(0)
-                if (visibleActivities == 0) foregroundPull?.cancel()
+                if (visibleActivities == 0) {
+                    foregroundPull?.cancel()
+                    flushInBackground()
+                }
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -78,6 +81,22 @@ class SyncAutoRun @Inject constructor(
         }
     }
 
+    /**
+     * Приложение ушло с экрана, а правки ещё ждут выгрузки ([CHANGE_DELAY_MS]): выгрузить через WorkManager. Процесс
+     * в фоне система замораживает, и отложенная синхронизация ждала следующего открытия — а другое устройство,
+     * открытое тем временем, не знало об удалениях и переносах и перебивало их своими записями
+     */
+    private fun flushInBackground() {
+        if (pending?.isActive != true || !manager.state.value.enabled) return
+        val request = androidx.work.OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(
+                androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build()
+            )
+            .build()
+        androidx.work.WorkManager.getInstance(context)
+            .enqueueUniqueWork(FLUSH_WORK_NAME, androidx.work.ExistingWorkPolicy.REPLACE, request)
+    }
+
     private fun run(delayMs: Long) {
         if (!manager.state.value.enabled) return
         pending?.cancel()
@@ -85,6 +104,7 @@ class SyncAutoRun @Inject constructor(
             delay(delayMs)
             val token = DriveAuth.tokenSilently(context) ?: run {
                 manager.reportError(SyncManager.Error.ACCESS)
+                manager.markFirstPassDone()
                 return@launch
             }
             manager.sync(token)
@@ -100,5 +120,8 @@ class SyncAutoRun @Inject constructor(
 
         /** Столько после применения пришедших изменений правки базы считаются своими у синхронизации */
         const val OWN_CHANGES_WINDOW_MS = 3_000L
+
+        /** Выгрузка правок, когда приложение ушло с экрана */
+        const val FLUSH_WORK_NAME = "drive_sync_flush"
     }
 }

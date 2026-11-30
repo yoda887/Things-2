@@ -191,6 +191,17 @@ class RepeatTest {
     }
 
     @Test
+    fun staleRule_pastDayWithCopy_notCopiedAgain() {
+        // Правило устарело (устройство долго не синхронизировалось): следующий повтор — 25-е, а копию 25-го давно
+        // создало другое устройство. Второй копии прошедшего дня нет; сегодняшний — как прежде (повтор включили заново)
+        val today = d(2026, 11, 30)
+        val copied = setOf(d(2026, 11, 25), d(2026, 11, 30))
+        assertTrue(RepeatPlan.alreadyCopied(d(2026, 11, 25), today) { it in copied })
+        assertFalse(RepeatPlan.alreadyCopied(d(2026, 11, 26), today) { it in copied })
+        assertFalse(RepeatPlan.alreadyCopied(today, today) { it in copied })
+    }
+
+    @Test
     fun setup_taskBecomesTemplate_copiesOnlyFromRegularTasks() {
         val task = Item(id = "t", title = "Water", start = Item.START_TODAY, startDate = 5L, dueDate = 7L, isTonight = true, cachedTags = "home")
         assertTrue(RepeatSetup.canRepeat(task))

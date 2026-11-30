@@ -53,6 +53,19 @@ class SyncManager @Inject constructor(
     )
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /**
+     * Первая синхронизация после запуска закончилась (удачно или нет) или синхронизация выключена. До неё автоматические
+     * записи (копии повторов, [com.example.repeat.RepeatSync]) не начинаются: по базе, не знающей правок с других
+     * устройств, они создавали лишние копии, и как более поздние правки перебивали чужие удаления и переносы
+     */
+    private val _firstPassDone = MutableStateFlow(!prefs.getBoolean(KEY_ENABLED, false))
+    val firstPassDone: StateFlow<Boolean> = _firstPassDone.asStateFlow()
+
+    /** Синхронизация не состоится (нет доступа к аккаунту) — ждать её не нужно */
+    fun markFirstPassDone() {
+        _firstPassDone.value = true
+    }
+
     private val lock = Mutex()
 
     /** Последнее известное общее состояние — чтобы не скачивать файл, если он не менялся */
@@ -64,6 +77,7 @@ class SyncManager @Inject constructor(
 
     fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+        if (!enabled) _firstPassDone.value = true
         _state.update { it.copy(enabled = enabled, error = null) }
         schedule(enabled)
     }
@@ -94,17 +108,21 @@ class SyncManager @Inject constructor(
                 }
 
                 val now = System.currentTimeMillis()
-                val result = SyncMerge.merge(database.read(), remote, base)
-                val merged = SyncMerge.pruneDeletions(result.merged, now)
-                if (result.applyLocally.isNotEmpty() || result.deleteLocally.isNotEmpty()) {
-                    lastAppliedAt = now
-                    database.apply(
-                        result.applyLocally, result.deleteLocally,
-                        pruneBefore = now - SyncMerge.DELETION_KEEP_MS, deletedAt = result.deletionTimes
-                    )
-                    // Экраны узнают о записи, когда она закончилась: окно «свои изменения» (SyncAutoRun) — от этого
-                    // момента. От начала долгой записи оно успевало истечь, и синхронизация отменяла сама себя
-                    lastAppliedAt = System.currentTimeMillis()
+                // Чтение, слияние и применение — без автоматических записей между ними ([SyncWriteLock])
+                val (result, merged) = SyncWriteLock.mutex.withLock {
+                    val result = SyncMerge.merge(database.read(), remote, base)
+                    val merged = SyncMerge.pruneDeletions(result.merged, now)
+                    if (result.applyLocally.isNotEmpty() || result.deleteLocally.isNotEmpty()) {
+                        lastAppliedAt = now
+                        database.apply(
+                            result.applyLocally, result.deleteLocally,
+                            pruneBefore = now - SyncMerge.DELETION_KEEP_MS, deletedAt = result.deletionTimes
+                        )
+                        // Экраны узнают о записи, когда она закончилась: окно «свои изменения» (SyncAutoRun) — от этого
+                        // момента. От начала долгой записи оно успевало истечь, и синхронизация отменяла сама себя
+                        lastAppliedAt = System.currentTimeMillis()
+                    }
+                    result to merged
                 }
 
                 val bytes = SyncCodec.encode(merged)
@@ -138,6 +156,7 @@ class SyncManager @Inject constructor(
             false
         } finally {
             _state.update { it.copy(busy = false) }
+            _firstPassDone.value = true
         }
     }
 

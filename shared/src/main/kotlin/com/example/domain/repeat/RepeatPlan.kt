@@ -98,6 +98,14 @@ object RepeatPlan {
         return result to state.copy(nextOccurrence = next, generated = generated)
     }
 
+    /**
+     * Копия повтора [occurrence] уже создана и создавать её снова не нужно: день прошёл, а запись с id копии этого
+     * дня ([RepeatIds.of]) есть ([exists]). Сегодняшний день — нет: повтор, включённый заново в тот же день, создаёт
+     * новую копию со случайным id ([RepeatIds.generator]).
+     */
+    inline fun alreadyCopied(occurrence: LocalDate, today: LocalDate, exists: (LocalDate) -> Boolean): Boolean =
+        occurrence.isBefore(today) && exists(occurrence)
+
     /** «После выполнения»: копию отметили [completedOn] — следующий повтор через интервал правила. */
     fun completed(state: RepeatState, completedOn: LocalDate): RepeatState {
         if (!state.rule.afterCompletion || state.nextOccurrence != null) return state

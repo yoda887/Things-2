@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ class RepeatSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: TaskDao,
     private val generator: RepeatGenerator,
+    private val syncManager: com.example.data.sync.SyncManager,
     @ApplicationScope private val scope: CoroutineScope
 ) {
     private var started = false
@@ -42,6 +44,10 @@ class RepeatSync @Inject constructor(
         started = true
         scheduleNextDay()
         scope.launch {
+            // Сначала — первая синхронизация: по базе, не знающей правок с других устройств, генератор создавал
+            // копии по устаревшим правилам, и они перебивали чужие удаления и переносы. Не дождались — всё равно
+            // начинаем: без сети копии на сегодня нужны
+            kotlinx.coroutines.withTimeoutOrNull(FIRST_SYNC_WAIT_MS) { syncManager.firstPassDone.first { it } }
             // Первое значение — сразу при запуске, дальше — после изменений задач и правил (новое правило,
             // пауза и возобновление меняют только правила). Генератор пишет правило, лишь когда что-то создал,
             // поэтому сам себя не перезапускает бесконечно
@@ -53,6 +59,13 @@ class RepeatSync @Inject constructor(
 
     /** Один прогон — по будильнику полуночи, после перезагрузки или смены времени. */
     suspend fun runNow() {
+        // Будильник мог поднять процесс, долго не синхронизировавшийся: сначала синхронизация, иначе копии нового дня
+        // создались бы по устаревшим правилам. Нет доступа или сети — не дольше [ALARM_SYNC_WAIT_MS], и копии всё равно
+        if (syncManager.state.value.enabled) {
+            kotlinx.coroutines.withTimeoutOrNull(ALARM_SYNC_WAIT_MS) {
+                com.example.data.backup.DriveAuth.tokenSilently(context)?.let { syncManager.sync(it) }
+            }
+        }
         generator.run()
         scheduleNextDay()
     }
@@ -77,6 +90,10 @@ class RepeatSync @Inject constructor(
     companion object {
         const val ACTION_NEW_DAY = "com.bgdlab.things.action.REPEAT_NEW_DAY"
         private const val CHANGE_DEBOUNCE_MS = 1_000L
+        /** Сколько при запуске ждать первую синхронизацию */
+        private const val FIRST_SYNC_WAIT_MS = 30_000L
+        /** Сколько по будильнику ждать синхронизацию: приёмник после goAsync() живёт недолго */
+        private const val ALARM_SYNC_WAIT_MS = 20_000L
         /** Чуть позже полуночи, чтобы «сегодня» уже наступило на всех часах */
         private const val AFTER_MIDNIGHT_MS = 5_000L
     }
