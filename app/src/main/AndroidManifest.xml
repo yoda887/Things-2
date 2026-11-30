@@ -37,6 +37,15 @@
             </intent-filter>
         </activity>
 
+        <!-- «Нове завдання» из меню значка приложения: окно быстрого добавления поверх рабочего стола -->
+        <activity
+            android:name=".QuickAddActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MyApplication.Translucent" />
+
         <!-- «Позже…» из уведомления-напоминания: окно поверх всего, отдельно от основного экрана -->
         <activity
             android:name="com.example.reminders.ReminderSnoozeActivity"

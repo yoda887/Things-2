@@ -36,8 +36,26 @@ class ThingsApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         checklistCounterRepair.start()
+        addNewTaskShortcut()
         syncAutoRun.start()
         reminderSync.start()
         repeatSync.start()
+    }
+
+    /**
+     * «Нове завдання» в меню значка приложения (долгое нажатие на рабочем столе), как в Things: открывает окно
+     * быстрого добавления поверх рабочего стола ([QuickAddActivity]). Ярлык заводится при каждом запуске —
+     * подпись идёт за языком системы
+     */
+    private fun addNewTaskShortcut() {
+        val intent = android.content.Intent(this, QuickAddActivity::class.java)
+            .setAction(android.content.Intent.ACTION_VIEW)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(this, QuickAddActivity.SHORTCUT_ID)
+            .setShortLabel(getString(R.string.ui_new_to_do))
+            .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.drawable.ic_shortcut_new_task))
+            .setIntent(intent)
+            .build()
+        runCatching { androidx.core.content.pm.ShortcutManagerCompat.pushDynamicShortcut(this, shortcut) }
     }
 }
