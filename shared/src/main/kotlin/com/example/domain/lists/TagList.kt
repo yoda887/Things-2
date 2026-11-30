@@ -47,7 +47,14 @@ object TagList {
         fun groups(): List<PlaceGroups.Group> {
             val tasks = currentTasks + laterTasks
             val rows = currentProjects + laterProjects
-            return mergeRepeatCopies(PlaceGroups.group(tasks, allProjects, areas, projectRows = rows, areaHeaderOnlyWithOwnItems = true, pinned = pinned))
+            // Порядок списка — свой (текущие, затем поздние по дню), не порядок базы: задача в редакторе остаётся на
+            // своём месте в нём. По порядку базы копия повтора с малым sortOrder прыгала в начало группы
+            return mergeRepeatCopies(
+                PlaceGroups.group(
+                    tasks, allProjects, areas, projectRows = rows, areaHeaderOnlyWithOwnItems = true, pinned = pinned,
+                    pinnedInBaseOrder = false
+                )
+            )
         }
     }
 
@@ -105,9 +112,15 @@ object TagList {
         val taggedProjects = projects.filter { ListRules.isOpenProject(it) && hasTag(it, title, inheritance) } +
             projectTemplates.filter { template -> projects.none { it.id == template.id } }
         val active = tasks.filter { !it.item.trashed && !ListRules.isClosed(it.item) }
-        // Задача в открытом редакторе — на месте, даже если ей только что поставили позднюю дату
+        // Задача в открытом редакторе — на месте: в той части (текущие или поздние), где была, когда раскрылась, —
+        // даже если ей только что поставили позднюю дату или убрали её. Поздняя при раскрытии остаётся среди
+        // поздних: иначе она переезжала к текущим, выше по списку, и редактор уходил за край экрана
         fun waiting(item: Item) = RepeatingList.isWaitingTemplate(item, rules)
-        val (currentAll, laterUnsorted) = active.partition { it.item.id in pinned || !isLater(it.item, bounds, rules) }
+        fun isCurrent(item: Item): Boolean {
+            val pin = pinned[item.id] ?: return !isLater(item, bounds, rules)
+            return pin.later != true
+        }
+        val (currentAll, laterUnsorted) = active.partition { isCurrent(it.item) }
         val (waitingTasks, current) = currentAll.partition { it.item.id !in pinned && waiting(it.item) }
         // Поздние — по дню, как в «Планах»: копия на 2 ноября перед шаблоном на 9-е (порядок внутри дня — прежний);
         // шаблоны, что ждут или на паузе, — после них, перед отложенными

@@ -32,8 +32,11 @@ object PlaceGroups {
     /** Порядок задач в базе (TaskDao): по sortOrder, при равном — новые сверху. */
     private val BASE_ORDER = compareBy<Item> { it.sortOrder }.thenByDescending { it.creationDate }
 
-    /** Место задачи: проект и область (как в задаче). */
-    data class Place(val projectId: String?, val areaId: String?)
+    /**
+     * Место задачи: проект и область (как в задаче). [later] — на экране тега: была ли задача поздней, когда
+     * раскрылась в редакторе (null — не знаем, считается текущей); она остаётся в своей части до закрытия.
+     */
+    data class Place(val projectId: String?, val areaId: String?, val later: Boolean? = null)
 
     /** Ключ группы задачи: перенос перетаскиванием допустим только внутри одной группы. */
     fun keyOf(task: Item, projects: List<Item>, areas: List<Area>): String? {
@@ -57,7 +60,10 @@ object PlaceGroups {
         areas: List<Area>,
         projectRows: List<Item> = emptyList(),
         areaHeaderOnlyWithOwnItems: Boolean = false,
-        pinned: Map<String, Place> = emptyMap()
+        pinned: Map<String, Place> = emptyMap(),
+        // Закреплённую задачу ставить в группе по порядку базы. false — список уже в своём порядке (экран тега:
+        // текущие, потом поздние по дню), и задача остаётся там, где стоит в нём
+        pinnedInBaseOrder: Boolean = true
     ): List<Group> {
         val liveProjects = projects.filter { it.type == Item.TYPE_PROJECT && !it.trashed }
         val liveAreas = areas.filter { !it.trashed }
@@ -71,6 +77,7 @@ object PlaceGroups {
         // в пришедшем списке она уже стоит там, куда её перенесли. Остальные — в порядке списка, как есть
         // (во время перетаскивания он локальный, пересортировывать его нельзя)
         fun List<ItemWithChecklist>.withPinnedInPlace(): List<ItemWithChecklist> {
+            if (!pinnedInBaseOrder) return this
             val (pins, rest) = partition { it.item.id in pinned }
             if (pins.isEmpty()) return this
             val out = rest.toMutableList()

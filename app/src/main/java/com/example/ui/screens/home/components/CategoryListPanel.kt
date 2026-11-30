@@ -489,7 +489,13 @@ fun ThingsCategoryListPanel(
     // (у новой задачи — когда появилась в списке), перенос в другой проект или область сдвинет её только потом
     val editedTaskShown = inlineExpandedTaskId != null && state.displayTasks.any { it.item.id == inlineExpandedTaskId }
     val editedTaskPlace = remember(inlineExpandedTaskId, editedTaskShown) {
-        state.displayTasks.firstOrNull { it.item.id == inlineExpandedTaskId }?.item?.let { PlaceGroups.Place(it.projectId, it.areaId) }
+        state.displayTasks.firstOrNull { it.item.id == inlineExpandedTaskId }?.item?.let {
+            // На экране тега — и часть списка: поздняя задача остаётся среди поздних
+            val later = if (screen == ActiveScreen.TAG_DETAIL) {
+                com.example.domain.lists.TagList.isLater(it, com.example.data.model.DayBounds.now(), state.repeatRules)
+            } else null
+            PlaceGroups.Place(it.projectId, it.areaId, later)
+        }
     }
     val pinnedPlaces = if (inlineExpandedTaskId != null && editedTaskPlace != null) mapOf(inlineExpandedTaskId to editedTaskPlace) else emptyMap()
     // «Все проекты»: раскрытые группы поздних проектов и показ завершённых — пока открыт экран

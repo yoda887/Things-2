@@ -118,6 +118,45 @@ class TagScreenTest {
     }
 
     @Test
+    fun pinnedLaterTask_staysAmongLater_notMovedUpToCurrent() {
+        val bounds = com.example.data.model.DayBounds.now()
+        val now = task("now")
+        // Запланирована на послезавтра — поздняя
+        val friday = ItemWithChecklist(Item(id = "friday", title = "friday", cachedTags = "work", startDate = bounds.endOfToday + 2 * 86_400_000L))
+        val after = task("after")
+        val open = listOf(now, friday, after)
+        fun rows(pinned: Map<String, com.example.domain.lists.PlaceGroups.Place>) = ids(
+            TagScreen.rows(TagList.content("work", tasks = open, allTasks = open, projects = emptyList(), pinned = pinned, bounds = bounds))
+        )
+        assertEquals(listOf("now", "after", "friday"), rows(emptyMap()))
+        // Раскрыли позднюю — она там же, среди поздних, а не выше, среди текущих
+        assertEquals(listOf("now", "after", "friday"), rows(mapOf("friday" to com.example.domain.lists.PlaceGroups.Place(null, null, later = true))))
+    }
+
+    @Test
+    fun pinnedLaterCopy_withSmallSortOrder_staysInPlaceInItsArea() {
+        val bounds = com.example.data.model.DayBounds.now()
+        val area = com.example.data.model.Area(id = "a", title = "Area")
+        val current = task("current", areaId = "a").let { it.copy(item = it.item.copy(sortOrder = 5)) }
+        // Поздняя копия с малым sortOrder: по порядку базы она встала бы первой в группе
+        val later = ItemWithChecklist(
+            Item(id = "later", title = "later", cachedTags = "work", areaId = "a", sortOrder = -10,
+                startDate = bounds.endOfToday + 86_400_000L)
+        )
+        fun rows(pinned: Map<String, com.example.domain.lists.PlaceGroups.Place>) = ids(
+            TagScreen.rows(
+                TagList.content("work", tasks = listOf(current, later), allTasks = emptyList(), projects = emptyList(),
+                    areas = listOf(area), pinned = pinned, bounds = bounds)
+            )
+        )
+        assertEquals(listOf("header:Area", "current", "later"), rows(emptyMap()))
+        assertEquals(
+            listOf("header:Area", "current", "later"),
+            rows(mapOf("later" to com.example.domain.lists.PlaceGroups.Place(null, "a", later = true)))
+        )
+    }
+
+    @Test
     fun pinnedTask_staysInItsGroup() {
         val moved = task("m", projectId = "p")
         val content = TagList.content(
