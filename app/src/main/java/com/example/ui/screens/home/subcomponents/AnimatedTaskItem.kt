@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import com.example.ui.components.progressPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -304,7 +305,7 @@ fun AnimatedTaskItem(
             val progress = FastOutSlowInEasing.transform(((now - timelineStart).toFloat() / durationNs).coerceIn(0f, 1f))
             val imeTop = g.rootHeight - imeInsets.getBottom(density)
             val limit = minOf(imeTop.toFloat(), g.rootHeight - bottomReservePx)
-            val overflow = g.top + g.editorFullHeight - (limit - gapPx)
+            val overflow = g.top + g.editorFullHeight + g.pillsHeight - (limit - gapPx)
             val room = g.top - topLimitPx
             val pending = liftHolder.pendingComp
             // Подтяжка списка складывается из отложенной компенсации отступов и подъёма над клавиатурой;
@@ -363,7 +364,8 @@ fun AnimatedTaskItem(
                     // Где окажется верх карточки к концу раскрытия, если больше не подтягивать список:
                     // компенсация верхнего отступа сдвинет его вниз на остаток своего хода
                     val finalTop = g.top - extraTopPaddingPx * (1f - progress)
-                    val overflow = finalTop + finalHeight - (g.rootHeight - bottomReservePx)
+                    // С плашками под карточкой — они тоже должны встать над панелью действий
+                    val overflow = finalTop + finalHeight + g.pillsHeight - (g.rootHeight - bottomReservePx)
                     val room = finalTop - topLimitPx
                     val remaining = minOf(overflow, room).coerceAtLeast(0f)
                     val span = 1f - prevProgress
@@ -829,7 +831,8 @@ fun AnimatedTaskItem(
                                 placeable.place(-extraPaddingPx, 0)
                             }
                         }
-                    Column(modifier = Modifier.padding(bottom = ThingsSpacing.XS)) {
+                    // Высота плашек — в подтяжку списка при раскрытии: иначе они уходили под панель действий
+                    Column(modifier = Modifier.onSizeChanged { cardGeometry.pillsHeight = it.height }.padding(bottom = ThingsSpacing.XS)) {
                     // Плашка места — только у задачи с проектом или областью, как в Things; без них переносят кнопкой
                     // «Перемістити» внизу
                     if (currentProject != null || currentArea != null) {
@@ -1089,6 +1092,8 @@ private class ExpandedCardGeometry {
     var top = 0f
     var rootHeight = 0
     var editorFullHeight = 0
+    // Плашки под карточкой (место, повтор): они тоже должны встать над панелью действий
+    var pillsHeight = 0
     var measured = false
 }
 
