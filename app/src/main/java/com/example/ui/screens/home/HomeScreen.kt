@@ -395,7 +395,13 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
         if (inlineExpandedTaskId == null) fabDragController.hiddenAfterSettle = false
     }
 
-    CompositionLocalProvider(LocalFabDragController provides fabDragController) {
+    // Отмеченные подряд задачи уходят из списков группой (CompletionBatch)
+    val completionBatchScope = rememberCoroutineScope()
+    val completionBatch = remember { com.example.ui.components.CompletionBatch(completionBatchScope) }
+    CompositionLocalProvider(
+        LocalFabDragController provides fabDragController,
+        com.example.ui.components.LocalCompletionBatch provides completionBatch,
+    ) {
     Scaffold(
         modifier = Modifier
             .fillMaxSize()

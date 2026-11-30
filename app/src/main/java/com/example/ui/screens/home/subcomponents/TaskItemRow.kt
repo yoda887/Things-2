@@ -117,6 +117,8 @@ fun TaskItemRow(
     val scope = rememberCoroutineScope()
     var localCompleted by remember(task.isCompleted) { mutableStateOf(task.isCompleted) }
     var completionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Несколько быстрых отметок уходят группой (CompletionBatch экрана)
+    val completionBatch = com.example.ui.components.LocalCompletionBatch.current
 
     var localDeleted by remember { mutableStateOf(false) }
     LaunchedEffect(isBeingDeleted) {
@@ -296,6 +298,7 @@ fun TaskItemRow(
                             val newChecked = !localCompleted
                             localCompleted = newChecked
                             completionJob?.cancel()
+                            completionBatch?.remove(task.id)
 
                             // Импульсы сжатия текста и карточки запускаются СТРОГО при физическом клике по чекбоксу
                             scope.launch {
@@ -316,14 +319,24 @@ fun TaskItemRow(
                                 }
                             } else {
                                 if (newChecked) {
-                                    completionJob = scope.launch {
-                                        delay(ThingsMotion.LONG.toLong())
+                                    val complete: () -> Unit = {
                                         onToggle()
                                         // Повторяющаяся задача отмечена заранее: выполнена копия, сама она остаётся —
                                         // уже со следующим повтором, и чекбокс снова пуст
                                         if (task.isRepeatTemplate) {
+                                            completionJob = scope.launch {
+                                                delay(ThingsMotion.LONG.toLong())
+                                                localCompleted = false
+                                            }
+                                        }
+                                    }
+                                    if (completionBatch != null) {
+                                        // Уходит вместе с другими задачами, отмеченными за паузу
+                                        completionBatch.add(task.id, complete)
+                                    } else {
+                                        completionJob = scope.launch {
                                             delay(ThingsMotion.LONG.toLong())
-                                            localCompleted = false
+                                            complete()
                                         }
                                     }
                                 }
