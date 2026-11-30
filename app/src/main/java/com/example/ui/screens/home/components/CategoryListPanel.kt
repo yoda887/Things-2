@@ -1118,7 +1118,10 @@ fun ThingsCategoryListPanel(
     val statusBarHeightPx = WindowInsets.statusBars.getTop(density)
     val toolbarExtraMarginPx = with(density) { TOOLBAR_EXTRA_MARGIN.toPx() }
     val toolbarOffsetY by animateFloatAsState(
-        targetValue = if (anyExpanded) -(toolbarHeightPx + statusBarHeightPx + toolbarExtraMarginPx) else 0f,
+        // Нажатие на «+»: редактор назначен сразу, а строка задачи появляется после роста промежутка — тогда же
+        // сдвигается и заголовок экрана. Тулбар уходит вместе с ним, а не раньше (fabTapGap снимается в том кадре,
+        // в котором новая строка встала в список)
+        targetValue = if (anyExpanded && !fabTapGap) -(toolbarHeightPx + statusBarHeightPx + toolbarExtraMarginPx) else 0f,
         animationSpec = androidx.compose.animation.core.tween(
             durationMillis = com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS.toInt(),
             easing = androidx.compose.animation.core.FastOutSlowInEasing
