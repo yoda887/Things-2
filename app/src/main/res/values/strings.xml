@@ -367,4 +367,7 @@
         <item quantity="one">Delete %d Project</item>
         <item quantity="other">Delete %d Projects</item>
     </plurals>
+    <string name="place_pill_open_project">Go to Project</string>
+    <string name="place_pill_open_area">Go to Area</string>
+    <string name="place_pill_move">Move…</string>
 </resources>

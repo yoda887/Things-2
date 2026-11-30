@@ -386,4 +386,7 @@
         <item quantity="many">Видалити %d проєктів</item>
         <item quantity="other">Видалити %d проєкту</item>
     </plurals>
+    <string name="place_pill_open_project">Перейти до проєкту</string>
+    <string name="place_pill_open_area">Перейти до області</string>
+    <string name="place_pill_move">Перемістити…</string>
 </resources>

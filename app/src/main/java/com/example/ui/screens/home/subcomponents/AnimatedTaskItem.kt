@@ -92,6 +92,8 @@ import com.example.ui.components.ProjectProgressArc
 import com.example.ui.components.hideSoftKeyboardNow
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatListBulleted
@@ -855,23 +857,19 @@ fun AnimatedTaskItem(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Нажатие на плашку — меню, как в Things: перейти в проект или область, или «Перемістити…»
+                        var placeMenuOpen by remember(task.id) { mutableStateOf(false) }
+                        Box {
                         Row(
                             modifier = Modifier
                                 // Плашка — часть раскрытой задачи: нажатие на неё работает, а не сворачивает карточку
                                 .then(editorOutsideTouch?.let { Modifier.markInsideEditorArea(it, "place") } ?: Modifier)
                                 .clip(ThingsTheme.shapes.smallShape)
                                 .clickable {
-                                    // Save task automatically and navigate
                                     if (currentProject == null && currentArea == null) {
                                         onEvent(ThingsCategoryListEvent.RequestMoveDialog)
                                     } else {
-                                        editorOutsideTouch?.onCollapseRequested()
-                                        onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
-                                        if (currentProject != null) {
-                                            onEvent(ThingsCategoryListEvent.ClickProject(currentProject))
-                                        } else if (currentArea != null) {
-                                            onEvent(ThingsCategoryListEvent.ClickArea(currentArea))
-                                        }
+                                        placeMenuOpen = true
                                     }
                                 }
                                 .padding(start = ThingsSpacing.S, top = ThingsSpacing.XS, end = ThingsSpacing.NONE, bottom = ThingsSpacing.XS),
@@ -920,6 +918,40 @@ fun AnimatedTaskItem(
                                 tint = pillContentColor,
                                 modifier = Modifier.size(ThingsIconSize.M)
                             )
+                        }
+                        com.example.ui.components.ThingsDropdownMenu(
+                            expanded = placeMenuOpen,
+                            onDismissRequest = { placeMenuOpen = false }
+                        ) {
+                            com.example.ui.components.ThingsMenuItem(
+                                text = androidx.compose.ui.res.stringResource(
+                                    if (currentProject != null) com.example.R.string.place_pill_open_project
+                                    else com.example.R.string.place_pill_open_area
+                                ),
+                                icon = AppIcons.Area.takeIf { currentProject == null }
+                                    // Проект — кружок, как значок проекта в списках
+                                    ?: androidx.compose.material.icons.Icons.Outlined.RadioButtonUnchecked,
+                                onClick = {
+                                    placeMenuOpen = false
+                                    // Задача сохраняется при сворачивании, затем переход
+                                    editorOutsideTouch?.onCollapseRequested()
+                                    onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
+                                    if (currentProject != null) {
+                                        onEvent(ThingsCategoryListEvent.ClickProject(currentProject))
+                                    } else if (currentArea != null) {
+                                        onEvent(ThingsCategoryListEvent.ClickArea(currentArea))
+                                    }
+                                }
+                            )
+                            com.example.ui.components.ThingsMenuItem(
+                                text = androidx.compose.ui.res.stringResource(com.example.R.string.place_pill_move),
+                                icon = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward,
+                                onClick = {
+                                    placeMenuOpen = false
+                                    onEvent(ThingsCategoryListEvent.RequestMoveDialog)
+                                }
+                            )
+                        }
                         }
                     }
                     }
