@@ -14,6 +14,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -47,6 +48,7 @@ object SyncCodec {
         val root = buildJsonObject {
             put("v", VERSION)
             put("schema", schema)
+            state.restoredAt?.let { put("restoredAt", it) }
             put("rows", buildJsonObject {
                 state.rows.values.groupBy { it.key.table }.forEach { (table, rows) ->
                     put(table, buildJsonArray { rows.forEach { add(rowToJson(it.values)) } })
@@ -88,7 +90,8 @@ object SyncCodec {
             val key = Key(mark["t"]?.jsonPrimitive?.content ?: return@forEach, mark["id"]?.jsonPrimitive?.content ?: return@forEach)
             deletions[key] = SyncDeletionMark(key, mark["at"]?.jsonPrimitive?.long ?: return@forEach)
         }
-        State(rows, deletions)
+        val restoredAt = root["restoredAt"]?.jsonPrimitive?.longOrNull
+        State(rows, deletions, restoredAt)
     }.getOrNull()
 
     /** Файл записан более новой версией приложения (формат или база новее) — обновить приложение на этом устройстве */

@@ -90,6 +90,32 @@ class SyncDatabase @Inject constructor(private val database: AppDatabase) {
         }
     }
 
+    /**
+     * Зафиксировать состояние после восстановления из резервной копии: проставить единую метку [SyncRestore.Prepared.restoreAt]
+     * всем живым записям (кроме образцов [SyncMerge.SEED_TIME]) и заменить журнал удалений на [SyncRestore.Prepared.state].
+     */
+    suspend fun stampRestored(prepared: SyncRestore.Prepared) = database.withTransaction {
+        SyncTriggers.beginApplyingRemote(db)
+        try {
+            for (table in SyncTables.ORDER) {
+                db.execSQL(
+                    // Правки новее отката сделаны уже после него — их метки не трогаем (как в SyncRestore.prepare)
+                    "UPDATE `$table` SET updatedAt = ? WHERE COALESCE(updatedAt, 0) != ? AND COALESCE(updatedAt, 0) <= ?",
+                    arrayOf<Any>(prepared.restoreAt, SyncMerge.SEED_TIME, prepared.restoreAt)
+                )
+            }
+            db.delete("sync_deletions", null, null)
+            prepared.state.deletions.values.forEach { mark ->
+                db.execSQL(
+                    "INSERT OR REPLACE INTO sync_deletions (tableName, recordId, deletedAt) VALUES (?, ?, ?)",
+                    arrayOf<Any>(mark.key.table, mark.key.id, mark.deletedAt)
+                )
+            }
+        } finally {
+            SyncTriggers.endApplyingRemote(db)
+        }
+    }
+
     /** Заменить запись (UPDATE) или вставить новую; UPSERT в SQLite старых Android нет */
     private fun upsert(table: String, row: SyncRow) {
         val values = ContentValues().apply {

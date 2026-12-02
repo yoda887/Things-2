@@ -98,7 +98,9 @@ class SyncAutoRun @Inject constructor(
     }
 
     private fun run(delayMs: Long) {
-        if (!manager.state.value.enabled) return
+        // Восстановленную копию нужно донести до других устройств и при выключенной синхронизации: иначе они
+        // откатились бы, только когда её включат здесь. Синхронизация в этом случае лишь публикует откат
+        if (!manager.state.value.enabled && !manager.hasPendingRestore) return
         pending?.cancel()
         pending = scope.launch {
             delay(delayMs)

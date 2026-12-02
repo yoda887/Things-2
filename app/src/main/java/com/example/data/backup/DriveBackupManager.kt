@@ -6,6 +6,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.example.data.sync.SyncManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +27,8 @@ import javax.inject.Singleton
 class DriveBackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: DriveBackupApi,
-    private val database: DatabaseBackup
+    private val database: DatabaseBackup,
+    private val syncManager: SyncManager
 ) {
 
     /** Состояние для экрана настроек */
@@ -122,6 +124,8 @@ class DriveBackupManager @Inject constructor(
                 _state.update { it.copy(error = Error.BAD_BACKUP) }
                 return@operation false
             }
+            // Синхронизация опубликует копию как откат, а не сольёт её с более поздними правками
+            syncManager.beforeRestore(token)
             database.restore(downloaded)
             true
         } finally {

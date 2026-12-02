@@ -29,6 +29,11 @@ class SyncCodecTest {
         val decoded = SyncCodec.decode(SyncCodec.encode(state))!!
         assertEquals(state.rows, decoded.rows)
         assertEquals(state.deletions, decoded.deletions)
+        assertNull(decoded.restoredAt)
+
+        val restoredState = state.copy(restoredAt = 1796170347465L)
+        val decodedRestored = SyncCodec.decode(SyncCodec.encode(restoredState))!!
+        assertEquals(1796170347465L, decodedRestored.restoredAt)
     }
 
     @Test

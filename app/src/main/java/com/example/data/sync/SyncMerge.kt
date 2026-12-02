@@ -30,8 +30,13 @@ object SyncMerge {
     data class SyncRow(val key: Key, val updatedAt: Long, val values: Map<String, Any?>)
     data class SyncDeletionMark(val key: Key, val deletedAt: Long)
 
-    /** Состояние устройства или общего файла: живые записи и журнал удалений */
-    data class State(val rows: Map<Key, SyncRow>, val deletions: Map<Key, SyncDeletionMark>) {
+    /** Состояние устройства или общего файла: живые записи, журнал удалений и метка отката к резервной копии */
+    data class State(
+        val rows: Map<Key, SyncRow>,
+        val deletions: Map<Key, SyncDeletionMark>,
+        /** Время последнего отката к резервной копии: события других устройств до этой отметки уступают копии */
+        val restoredAt: Long? = null
+    ) {
         companion object {
             val EMPTY = State(emptyMap(), emptyMap())
         }
@@ -109,6 +114,20 @@ object SyncMerge {
      * (null — обмена ещё не было): по нему видно, какие поля записи с тех пор правили на каждой стороне.
      */
     fun merge(local: State, remote: State, base: State? = null): Result {
+        val mergedRestoredAt = listOfNotNull(local.restoredAt, remote.restoredAt).maxOrNull()
+        val adoptedRestoreAt = remote.restoredAt?.takeIf { it > (base?.restoredAt ?: 0L) && it > (local.restoredAt ?: 0L) }
+        if (adoptedRestoreAt != null) {
+            // Другое устройство откатило базу к резервной копии в момент adoptedRestoreAt:
+            // все локальные записи и удаления до этой отметки уступают восстановленному состоянию целиком
+            val preRestoreDropped = local.rows.filterValues { it.updatedAt <= adoptedRestoreAt }.keys - remote.rows.keys
+            val postRestoreLocal = State(
+                rows = local.rows.filterValues { it.updatedAt > adoptedRestoreAt },
+                deletions = local.deletions.filterValues { it.deletedAt > adoptedRestoreAt },
+                restoredAt = adoptedRestoreAt
+            )
+            val adopted = merge(postRestoreLocal, remote, base = null)
+            return adopted.copy(deleteLocally = (adopted.deleteLocally + preRestoreDropped).distinct())
+        }
         val sharedExists = remote.rows.isNotEmpty() || remote.deletions.isNotEmpty()
         val seedsToDrop = if (!sharedExists) emptySet() else local.rows.values
             .filter { it.updatedAt <= SEED_TIME && it.key !in remote.rows && it.key !in remote.deletions }
@@ -210,7 +229,7 @@ object SyncMerge {
                 Source.MINE -> if (remote.rows[key]?.updatedAt != row.updatedAt || key in remote.deletions) remoteChanged = true
             }
         }
-        return Result(State(rows, deletions), apply, delete, remoteChanged)
+        return Result(State(rows, deletions, mergedRestoredAt), apply, delete, remoteChanged)
     }
 
     /**
