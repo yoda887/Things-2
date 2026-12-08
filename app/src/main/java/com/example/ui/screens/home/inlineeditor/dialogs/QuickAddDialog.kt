@@ -73,8 +73,21 @@ private val QUICK_ADD_CARD_TOP = 26.dp
 private val QUICK_ADD_CARD_BOTTOM = 18.dp
 private val QUICK_ADD_TITLE_END = 40.dp
 private val QUICK_ADD_TITLE_CLOSE_GAP = 20.dp
-private val QUICK_ADD_FOOTER_START = 22.dp
-private val QUICK_ADD_FOOTER_END = 18.dp
+// Размеры и поля — по эталону Things (снимок окна быстрого добавления), пересчитанному по размеру чекбокса
+private val QUICK_ADD_CARD_START = 26.dp
+// Левый край значка назначения — под левым краем чекбокса: поле панели плюс поле кнопки назначения
+// (ThingsSpacing.XS_PLUS) равны полю карточки
+private val QUICK_ADD_FOOTER_START = QUICK_ADD_CARD_START - ThingsSpacing.XS_PLUS
+// У значка «Входящие» (Material) видимый край рисунка отступает от края значка — сдвиг влево на это поле
+// (замер на телефоне: край значка ровно под краем чекбокса)
+private val QUICK_ADD_INBOX_GLYPH_INSET = 3.9.dp
+private val QUICK_ADD_FOOTER_END = 12.dp
+// Пустое место над значками действий: белая часть окна — в пропорциях эталона
+private val QUICK_ADD_ACTIONS_TOP = 62.dp
+// Промежуток между значками действий (Когда, Теги, Чек-лист, Срок)
+private val QUICK_ADD_ACTION_ICON_GAP = 20.dp
+// Кнопка ✕ (стандартного размера) — у угла карточки, сверху и справа одинаково
+private val QUICK_ADD_CLOSE_INSET = 13.dp
 private val QUICK_ADD_FOOTER_BUTTON_HEIGHT = 36.dp
 
 // Закрытие окна: подскок, уход вниз и растворение
@@ -320,7 +333,7 @@ fun QuickAddDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = ThingsSpacing.L_PLUS, end = ThingsSpacing.L, top = QUICK_ADD_CARD_TOP, bottom = QUICK_ADD_CARD_BOTTOM)
+                            .padding(start = QUICK_ADD_CARD_START, end = ThingsSpacing.L, top = QUICK_ADD_CARD_TOP, bottom = QUICK_ADD_CARD_BOTTOM)
                     ) {
                         // 1. Верхний ряд: Чекбокс + Заголовок (Title)
                         Row(
@@ -414,7 +427,7 @@ fun QuickAddDialog(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(ThingsSpacing.XXL))
+                        Spacer(modifier = Modifier.height(QUICK_ADD_ACTIONS_TOP))
                         // 4. Панель индикаторов (активные теги, дата, дедлайн) + Панель инструментов (иконки действий)
                     val textPrimaryColor = ThingsTheme.colors.editorText
                     val iconInactiveColor = ThingsTheme.colors.checkboxBorder
@@ -466,7 +479,7 @@ fun QuickAddDialog(
                         icons = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(end = ThingsSpacing.S_PLUS, bottom = ThingsSpacing.XS)
+                                modifier = Modifier.padding(end = ThingsSpacing.L, bottom = ThingsSpacing.XS)
                             ) {
                             // Иконка Когда (Календарь)
                             AnimatedVisibility(
@@ -474,7 +487,7 @@ fun QuickAddDialog(
                                 enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
                                 exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End)
                             ) {
-                                Box(modifier = Modifier.padding(start = MaterialTheme.dimens.taskEditorActionIconsSpacing)) {
+                                Box(modifier = Modifier.padding(start = QUICK_ADD_ACTION_ICON_GAP)) {
                                     Icon(
                                         imageVector = AppIcons.Upcoming,
                                         contentDescription = stringResource(R.string.cd_schedule),
@@ -492,7 +505,7 @@ fun QuickAddDialog(
                                 enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
                                 exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End)
                             ) {
-                                Box(modifier = Modifier.padding(start = MaterialTheme.dimens.taskEditorActionIconsSpacing)) {
+                                Box(modifier = Modifier.padding(start = QUICK_ADD_ACTION_ICON_GAP)) {
                                     Icon(
                                         imageVector = AppIcons.Tag,
                                         contentDescription = stringResource(R.string.tag_dialog_title),
@@ -510,7 +523,7 @@ fun QuickAddDialog(
                                 enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
                                 exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End)
                             ) {
-                                Box(modifier = Modifier.padding(start = MaterialTheme.dimens.taskEditorActionIconsSpacing)) {
+                                Box(modifier = Modifier.padding(start = QUICK_ADD_ACTION_ICON_GAP)) {
                                     Icon(
                                         imageVector = AppIcons.BulletList,
                                         contentDescription = stringResource(R.string.cd_checklists),
@@ -528,7 +541,7 @@ fun QuickAddDialog(
                                 enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
                                 exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End)
                             ) {
-                                Box(modifier = Modifier.padding(start = MaterialTheme.dimens.taskEditorActionIconsSpacing)) {
+                                Box(modifier = Modifier.padding(start = QUICK_ADD_ACTION_ICON_GAP)) {
                                     Icon(
                                         imageVector = AppIcons.Deadline,
                                         contentDescription = stringResource(R.string.batch_action_set_deadline),
@@ -728,8 +741,13 @@ fun QuickAddDialog(
                         // значком. Длинное название обрезается многоточием и не залезает под «Сохранить»
                         val destinationAccent = currentProject != null || currentArea != null || noProjectChosen
                         val destinationColor = if (destinationAccent) ThingsTheme.colors.accent else ThingsTheme.colors.textSecondary
+                        // Значок «Входящие» (Material) уже своего места: весь ряд сдвигается влево на поле рисунка, чтобы
+                        // край рисунка был под краем чекбокса
+                        val inboxIcon = currentProject == null && !noProjectChosen && currentArea == null && section !in
+                            setOf(TaskSection.TODAY, TaskSection.UPCOMING, TaskSection.ANYTIME, TaskSection.SOMEDAY)
                         Row(
                             modifier = Modifier
+                                .offset(x = if (inboxIcon) -QUICK_ADD_INBOX_GLYPH_INSET else androidx.compose.ui.unit.Dp.Hairline)
                                 .weight(1f, fill = false)
                                 .clip(ThingsTheme.shapes.rowShape)
                                 .clickable { showMoveDialog = true }
@@ -743,7 +761,7 @@ fun QuickAddDialog(
                                     total = projectTasks.size,
                                     color = ThingsTheme.colors.accent,
                                     dashed = currentProject.start == Item.START_SOMEDAY,
-                                    modifier = Modifier.size(ThingsIconSize.M)
+                                    modifier = Modifier.size(ThingsIconSize.L)
                                 )
                                 Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
                             } else if (!noProjectChosen) {
@@ -761,9 +779,10 @@ fun QuickAddDialog(
                                     imageVector = destinationIcon,
                                     contentDescription = stringResource(R.string.cd_destination),
                                     tint = destinationTint,
-                                    modifier = Modifier.size(ThingsIconSize.M)
+                                    modifier = Modifier.size(ThingsIconSize.L)
                                 )
-                                Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
+                                // У «Входящих» рисунок уже значка — промежуток до текста меньше, как в эталоне
+                                Spacer(modifier = Modifier.width(if (inboxIcon) ThingsSpacing.XXS else ThingsSpacing.XS_PLUS))
                             }
                             Text(
                                 text = destinationName,
@@ -799,7 +818,7 @@ fun QuickAddDialog(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = ThingsSpacing.L, end = ThingsSpacing.L)
+                        .padding(top = QUICK_ADD_CLOSE_INSET, end = QUICK_ADD_CLOSE_INSET)
                         .size(MaterialTheme.dimens.dialogHeaderButtonSize)
                         .clip(CircleShape)
                         .background(ThingsTheme.colors.divider)
