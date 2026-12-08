@@ -211,6 +211,9 @@ interface ITaskRepository {
      */
     suspend fun setItemTagsByTitles(itemId: String, titles: List<String>)
 
+    /** То же для многих записей сразу ([titlesByItem] — названия по id записи): справочник читается один раз */
+    suspend fun setItemsTagsByTitles(titlesByItem: Map<String, List<String>>)
+
     /**
      * Однократный ремонт данных тегов: слияние дублей справочника и восстановление связей задач
      * с тегами по их строке тегов.
@@ -239,6 +242,12 @@ interface ITaskRepository {
      * @param list Список подпунктов чек-листа
      */
     suspend fun updateChecklistItems(itemId: String, list: List<ChecklistItem>)
+
+    /**
+     * Добавляет пункты чек-листов новых записей одной пачкой — без пересчёта счётчиков: записи (копии) уже несут
+     * число пунктов своего чек-листа.
+     */
+    suspend fun insertChecklistItems(items: List<ChecklistItem>)
 
     /**
      * Проводит двустороннюю синхронизацию списков и задач между локальной базой данных и сервером Google Tasks.

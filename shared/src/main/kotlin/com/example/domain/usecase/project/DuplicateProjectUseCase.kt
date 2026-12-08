@@ -1,29 +1,45 @@
 package com.example.domain.usecase.project
 
+import com.example.data.model.ChecklistItem
 import com.example.data.model.Item
 import com.example.data.model.ItemWithChecklist
+import com.example.domain.edits.ProjectDuplicates
 import com.example.domain.repository.ITaskRepository
 import com.example.domain.usecase.task.withoutRepeat
 import java.util.UUID
 import javax.inject.Inject
 
 /**
- * Сценарий использования (Use Case) для дублирования проекта.
+ * Сценарий использования (Use Case) для дублирования проектов.
  */
 class DuplicateProjectUseCase @Inject constructor(private val repository: ITaskRepository) {
 
-    /**
-     * Создаёт копию проекта с его заголовками и задачами (с чек-листами и тегами) под новыми UUID.
-     * Задачи копии остаются под копиями своих заголовков. Копия встаёт сразу после исходного проекта.
-     */
+    /** Копия одного проекта — см. [invoke] для нескольких */
     suspend operator fun invoke(
         project: Item,
         headings: List<Item>,
         projectTasks: List<ItemWithChecklist>,
-        // Все проекты в порядке списков (место, при равном — более новый раньше): копия встаёт сразу после
-        // исходного, места всех перенумеровываются по порядку
+        orderedProjects: List<Item> = emptyList()
+    ) = invoke(listOf(project), headings, projectTasks, orderedProjects)
+
+    /**
+     * Создаёт копии [projects] с их заголовками и задачами (с чек-листами и тегами) под новыми UUID. Задачи копии
+     * остаются под копиями своих заголовков; каждая копия встаёт сразу после своего исходного ([ProjectDuplicates]).
+     *
+     * Всё — одной транзакцией и пачками: раньше каждый проект записывался отдельно, а каждая его задача — отдельной
+     * записью с проверкой заголовка (чтение всей базы) и своим чтением справочника тегов. Копии появлялись через
+     * заметную паузу и по одной.
+     *
+     * [orderedProjects] — все проекты в порядке списков (место, при равном — более новый раньше).
+     */
+    suspend operator fun invoke(
+        projects: List<Item>,
+        headings: List<Item>,
+        tasks: List<ItemWithChecklist>,
         orderedProjects: List<Item> = emptyList()
     ) {
+        val originals = projects.distinctBy { it.id }
+        if (originals.isEmpty()) return
         val now = System.currentTimeMillis()
         // Дубликат повторяющегося проекта (шаблона или копии) — обычный проект с обычными задачами, без повтора
         fun Item.fresh(id: String) = withoutRepeat().copy(
@@ -33,35 +49,40 @@ class DuplicateProjectUseCase @Inject constructor(private val repository: ITaskR
             creationDate = now,
             modificationDate = now
         )
-        val newProjectId = UUID.randomUUID().toString()
-        val position = orderedProjects.indexOfFirst { it.id == project.id }
-        val renumbered = if (position < 0) emptyList() else
-            (orderedProjects.subList(0, position + 1) + listOf<Item?>(null) + orderedProjects.subList(position + 1, orderedProjects.size))
-        val copyOrder = renumbered.indexOf(null).takeIf { it >= 0 } ?: (project.sortOrder + 1)
-        val newProject = project.fresh(newProjectId).copy(sortOrder = copyOrder)
-        val headingIds = headings.filter { it.projectId == project.id }.associate { it.id to UUID.randomUUID().toString() }
-        val newHeadings = headings.filter { it.id in headingIds }.map { heading ->
-            heading.fresh(headingIds.getValue(heading.id)).copy(projectId = newProjectId)
+        val plan = ProjectDuplicates.plan(orderedProjects, originals)
+
+        val newItems = ArrayList<Item>()
+        val checklists = ArrayList<ChecklistItem>()
+        val tagsByItem = HashMap<String, List<String>>()
+        fun add(item: Item) {
+            newItems += item
+            if (item.tags.isNotEmpty()) tagsByItem[item.id] = item.tags
         }
-        repository.inTransaction {
-            // Места по порядку: иначе копия могла делить место со следующим проектом и вставать после него
-            val changed = renumbered.mapIndexedNotNull { index, item ->
-                item?.takeIf { it.sortOrder != index }?.copy(sortOrder = index, modificationDate = now)
+        for (project in originals) {
+            val newProjectId = UUID.randomUUID().toString()
+            add(project.fresh(newProjectId).copy(sortOrder = plan.copyOrder.getValue(project.id)))
+            val headingIds = headings.filter { it.projectId == project.id }.associate { it.id to UUID.randomUUID().toString() }
+            headings.filter { it.id in headingIds }.forEach { heading ->
+                add(heading.fresh(headingIds.getValue(heading.id)).copy(projectId = newProjectId))
             }
-            if (changed.isNotEmpty()) repository.insertTasks(changed)
-            repository.insertProject(newProject)
-            repository.setItemTagsByTitles(newProjectId, newProject.tags)
-            if (newHeadings.isNotEmpty()) repository.insertTasks(newHeadings)
-            projectTasks.filter { it.item.projectId == project.id }.forEach { wrapper ->
+            tasks.filter { it.item.projectId == project.id }.forEach { wrapper ->
                 val newId = UUID.randomUUID().toString()
-                val copied = wrapper.item.fresh(newId).copy(
+                add(wrapper.item.fresh(newId).copy(
                     projectId = newProjectId,
                     headingId = wrapper.item.headingId?.let { headingIds[it] }
-                )
-                val checklist = wrapper.checklist.map { it.copy(id = UUID.randomUUID().toString(), itemId = newId) }
-                repository.insertTask(copied, checklist)
-                repository.setItemTagsByTitles(newId, copied.tags)
+                ))
+                wrapper.checklist.mapTo(checklists) { it.copy(id = UUID.randomUUID().toString(), itemId = newId) }
             }
+        }
+
+        repository.inTransaction {
+            val renumbered = plan.renumbered.map { it.copy(modificationDate = now) }
+            if (renumbered.isNotEmpty()) repository.insertTasks(renumbered)
+            // Проекты, заголовки и задачи — одной пачкой и в этом порядке: заголовки копий сверяются с проектами
+            // копий в той же пачке, задачи — с заголовками
+            repository.insertTasks(newItems)
+            repository.insertChecklistItems(checklists)
+            repository.setItemsTagsByTitles(tagsByItem)
         }
     }
 }

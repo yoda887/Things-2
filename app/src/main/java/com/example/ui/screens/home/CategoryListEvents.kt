@@ -169,7 +169,7 @@ fun handleCategoryListEvent(
         is ThingsCategoryListEvent.EditProject -> viewModel.editProject(event.project, event.edit)
         is ThingsCategoryListEvent.CompleteProject -> viewModel.completeProject(event.project, event.cancelOpenTasks)
         is ThingsCategoryListEvent.DeleteProjects -> event.projects.forEach { viewModel.deleteProject(it) }
-        is ThingsCategoryListEvent.DuplicateProjects -> event.projects.forEach { viewModel.duplicateProject(it) }
+        is ThingsCategoryListEvent.DuplicateProjects -> viewModel.duplicateProjects(event.projects)
         is ThingsCategoryListEvent.DeleteProject -> {
             viewModel.deleteProject(event.project)
             screen.closeProjectScreen()
@@ -234,7 +234,7 @@ fun handleCategoryListEvent(
         ThingsCategoryListEvent.BatchDuplicateTasks -> batchWithHeadings(exitSelection = false) { headings, selected ->
             val parts = com.example.domain.edits.MixedSelection.split(selected)
             viewModel.duplicateHeadings(headings.headings)
-            parts.projects.forEach { viewModel.duplicateProject(it) }
+            viewModel.duplicateProjects(parts.projects)
             // Верхняя выбранная — по порядку экрана; чего на нём нет — после
             val screenOrder = state.displayTasks.withIndex().associate { (index, task) -> task.item.id to index }
             viewModel.batchDuplicateTasks(parts.tasks.sortedBy { screenOrder[it.item.id] ?: Int.MAX_VALUE })

@@ -325,6 +325,12 @@ class TaskRepositoryImpl @Inject constructor(
         linkItemTags(itemId, titles, localDataSource.getAllTags().toMutableList())
     }
 
+    override suspend fun setItemsTagsByTitles(titlesByItem: Map<String, List<String>>): Unit = withContext(Dispatchers.IO) {
+        if (titlesByItem.isEmpty()) return@withContext
+        val known = localDataSource.getAllTags().toMutableList()
+        titlesByItem.forEach { (itemId, titles) -> linkItemTags(itemId, titles, known) }
+    }
+
     /**
      * Привязывает к задаче теги по названиям: находит существующие без учёта регистра, недостающие
      * заводит в справочник, пересобирает связи и нормализует строку тегов задачи.
@@ -399,6 +405,10 @@ class TaskRepositoryImpl @Inject constructor(
             localDataSource.insertChecklistItems(entities)
         }
         refreshChecklistCounters(itemId)
+    }
+
+    override suspend fun insertChecklistItems(items: List<ChecklistItem>): Unit = withContext(Dispatchers.IO) {
+        if (items.isNotEmpty()) localDataSource.insertChecklistItems(items)
     }
 
     override suspend fun syncWithGoogleTasks(accessToken: String): Result<Unit> = withContext(Dispatchers.IO) {

@@ -1127,12 +1127,20 @@ class ThingsViewModel @Inject constructor(
     }
 
     /** Дублирует проект с заголовками и задачами. */
-    fun duplicateProject(project: Item) {
+    fun duplicateProject(project: Item) = duplicateProjects(listOf(project))
+
+    /**
+     * Дублирует проекты одним вызовом: по отдельному на проект каждый перенумеровывал места по одному и тому же
+     * снимку списка, не видя копий соседей, — и копии появлялись по одной.
+     */
+    fun duplicateProjects(selected: List<Item>) {
+        if (selected.isEmpty()) return
+        val ids = selected.map { it.id }.toSet()
         viewModelScope.launch {
             projectUseCases.duplicateProject(
-                project,
-                headings.value.filter { it.projectId == project.id && !it.trashed },
-                tasks.value.filter { it.item.projectId == project.id && !it.item.trashed },
+                selected,
+                headings.value.filter { it.projectId in ids && !it.trashed },
+                tasks.value.filter { it.item.projectId in ids && !it.item.trashed },
                 orderedProjects = projects.value
             )
         }
