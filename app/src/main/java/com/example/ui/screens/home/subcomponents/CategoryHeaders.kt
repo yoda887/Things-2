@@ -82,7 +82,6 @@ fun MainCategoryHeader(
     // Сколько задач и заголовков удалится вместе с проектом — для предупреждения (ProjectList.contentCount)
     projectContentCount: Int = 0,
     onDeleteArea: (Area) -> Unit = {},
-    onAddHeading: () -> Unit = {},
     onProjectAction: (ProjectAction) -> Unit = {},
     // Переименование: нажатие на название проекта или области (или «Перейменувати» в меню «…»)
     onRenameProject: (Item, String) -> Unit = { _, _ -> },
@@ -301,7 +300,8 @@ fun MainCategoryHeader(
                                 expanded = showOptionsMenu,
                                 onDismissRequest = { showOptionsMenu = false }
                             ) {
-                                // Пункты и их порядок — как в меню опций проекта Things
+                                // Пункты, их названия, значки и порядок — как в меню опций проекта Things. Переименование —
+                                // нажатием на название, новый заголовок — кнопкой в панели проекта
                                 fun action(a: ProjectAction) {
                                     showOptionsMenu = false
                                     onProjectAction(a)
@@ -311,35 +311,27 @@ fun MainCategoryHeader(
                                 if (project?.isCompleted != true && !isTemplate) {
                                     ThingsMenuItem(stringResource(R.string.project_complete), Icons.Outlined.CheckCircle, onClick = { action(ProjectAction.COMPLETE) })
                                 }
-                                ThingsMenuItem(stringResource(R.string.ui_rename), Icons.Default.Edit, onClick = {
-                                    showOptionsMenu = false
-                                    onEditingTitleChange(true)
-                                })
                                 // У шаблона «Когда» переносит его ближайший повтор
                                 ThingsMenuItem(stringResource(R.string.batch_action_when), AppIcons.Upcoming, onClick = { action(ProjectAction.WHEN) })
+                                ThingsMenuItem(stringResource(R.string.ui_add_tags), AppIcons.Tag, onClick = { action(ProjectAction.TAGS) })
+                                if (!isTemplate) {
+                                    ThingsMenuItem(stringResource(R.string.repeat_add_deadline), AppIcons.Deadline, onClick = { action(ProjectAction.DEADLINE) })
+                                }
                                 // Копию повторяющегося проекта повторяющейся не делают — повторяется её шаблон
                                 if (project != null && (isTemplate || com.example.domain.repeat.RepeatProjects.canRepeat(project))) {
-                                    ThingsMenuItem(stringResource(R.string.ui_repeat), AppIcons.Repeat, onClick = { action(ProjectAction.REPEAT) })
+                                    ThingsMenuItem(stringResource(R.string.batch_action_repeat), AppIcons.Repeat, onClick = { action(ProjectAction.REPEAT) })
                                 }
-                                ThingsMenuItem(stringResource(R.string.batch_action_set_tags), AppIcons.Tag, onClick = { action(ProjectAction.TAGS) })
-                                if (!isTemplate) {
-                                    ThingsMenuItem(stringResource(R.string.batch_action_set_deadline), AppIcons.Deadline, onClick = { action(ProjectAction.DEADLINE) })
-                                }
-                                ThingsMenuItem(stringResource(R.string.ui_add_heading), Icons.Default.Add, onClick = {
-                                    showOptionsMenu = false
-                                    onAddHeading()
-                                })
                                 ThingsMenuDivider()
                                 ThingsMenuItem(stringResource(R.string.batch_action_move), Icons.AutoMirrored.Filled.ArrowForward, onClick = { action(ProjectAction.MOVE) })
                                 if (!isTemplate) {
-                                    ThingsMenuItem(stringResource(R.string.batch_action_duplicate), Icons.Default.ContentCopy, onClick = { action(ProjectAction.DUPLICATE) })
+                                    ThingsMenuItem(stringResource(R.string.batch_action_duplicate), AppIcons.Duplicate, onClick = { action(ProjectAction.DUPLICATE) })
                                 }
-                                ThingsMenuItem(stringResource(R.string.ui_delete_project), Icons.Default.Delete, destructive = true, onClick = {
+                                ThingsMenuItem(stringResource(R.string.ui_delete_project), Icons.Outlined.Delete, onClick = {
                                     showOptionsMenu = false
                                     showDeleteConfirmDialog = true
                                 })
                                 ThingsMenuDivider()
-                                ThingsMenuItem(stringResource(R.string.batch_action_share), Icons.Default.Share, onClick = { action(ProjectAction.SHARE) })
+                                ThingsMenuItem(stringResource(R.string.batch_action_share), AppIcons.Share, onClick = { action(ProjectAction.SHARE) })
                             }
 
                             // Как у области: подтверждение — карточкой у «…»; удаляются и задачи и заголовки проекта

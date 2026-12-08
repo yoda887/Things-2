@@ -1198,7 +1198,6 @@ fun ThingsCategoryListPanel(
                         projectContentCount = project?.let { p ->
                             com.example.domain.lists.ProjectList.contentCount(p.id, state.allTasks.map { it.item }, state.allHeadings)
                         } ?: 0,
-                        onAddHeading = { addHeading() },
                         onDeleteArea = { onEvent(ThingsCategoryListEvent.DeleteArea(it)) },
                         onRenameProject = { proj, title -> onEvent(ThingsCategoryListEvent.EditProject(proj, ProjectEdit.Rename(title))) },
                         onRenameArea = { a, title -> onEvent(ThingsCategoryListEvent.RenameArea(a, title)) },
