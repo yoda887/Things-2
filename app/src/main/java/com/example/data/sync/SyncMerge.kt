@@ -78,6 +78,9 @@ object SyncMerge {
     private const val ITEMS = "items"
     private const val STATUS = "status"
     private const val CREATION_DATE = "creationDate"
+    private const val MODIFICATION_DATE = "modificationDate"
+    private const val REPEAT_TEMPLATE = "repeatTemplateId"
+    private const val PROJECT_ID = "projectId"
     /** Item.STATUS_CANCELLED, Item.STATUS_COMPLETED */
     private val CLOSED_STATUSES = setOf(2L, 3L)
 
@@ -144,6 +147,20 @@ object SyncMerge {
         val deletions = HashMap<Key, SyncDeletionMark>()
         val delete = ArrayList<Key>()
         var remoteChanged = false
+        // Копии повторов, созданные заново: какая сторона остаётся (true — своя), см. [earlierOverRecreated]. У копии
+        // проекта — и её заголовки с задачами: своей отметки повтора у них нет, а время создания тоже новое
+        val recreatedKeepMine = HashMap<String, Boolean>()
+        for ((key, mine) in local.rows) {
+            if (key.table != ITEMS) continue
+            val theirs = remote.rows[key] ?: continue
+            earlierOverRecreated(mine, theirs)?.let { recreatedKeepMine[key.id] = it === mine }
+        }
+        if (recreatedKeepMine.isNotEmpty()) {
+            for ((key, mine) in local.rows) {
+                if (key.table != ITEMS || key.id in recreatedKeepMine || key !in remote.rows) continue
+                recreatedKeepMine[mine.values[PROJECT_ID] as? String]?.let { recreatedKeepMine[key.id] = it }
+            }
+        }
 
         for (key in keys) {
             val latestEvent = latest(
@@ -162,7 +179,10 @@ object SyncMerge {
                     val mine = local.rows[key]
                     val theirs = remote.rows[key]
                     val was = base?.rows?.get(key)
-                    val kept = if (mine != null && theirs != null) closedOverRecreated(mine, theirs) else null
+                    val kept = if (mine != null && theirs != null) {
+                        closedOverRecreated(mine, theirs) ?: earlierOverRecreated(mine, theirs)
+                            ?: sideOfRecreated(mine, theirs, recreatedKeepMine)
+                    } else null
                     val merged = if (kept == null && mine != null && theirs != null && was != null) mergeFields(mine, theirs, was) else null
                     if (kept != null) {
                         rows[key] = kept
@@ -250,6 +270,38 @@ object SyncMerge {
         val closedAt = closed.created() ?: return null
         val openAt = open.created() ?: return null
         return if (openAt > closedAt) closed else null
+    }
+
+    /**
+     * Копию повтора создали ещё раз (тот же вычисленный id): устройство, где её ещё не было, сделало её само — например,
+     * десктоп, запущенный после полуночи, раньше первого обмена создаёт сегодняшние копии, которые телефон создал ещё
+     * в полночь. Новая копия свежее и иначе перебивала прежнюю вместе со всеми её правками: перенос на другой день,
+     * место в списке. Пока новую копию не правили (время правки — время создания), остаётся прежняя. null — не тот случай.
+     */
+    private fun earlierOverRecreated(mine: SyncRow, theirs: SyncRow): SyncRow? {
+        if (mine.key.table != ITEMS || mine.values[REPEAT_TEMPLATE] == null || theirs.values[REPEAT_TEMPLATE] == null) return null
+        fun SyncRow.time(field: String) = (values[field] as? Number)?.toLong()
+        val mineAt = mine.time(CREATION_DATE) ?: return null
+        val theirsAt = theirs.time(CREATION_DATE) ?: return null
+        if (mineAt == theirsAt) return null
+        val (earlier, recreated) = if (mineAt < theirsAt) mine to theirs else theirs to mine
+        val touchedAt = recreated.time(MODIFICATION_DATE) ?: return null
+        return if (touchedAt <= maxOf(mineAt, theirsAt)) earlier else null
+    }
+
+    /**
+     * Части копии повтора, созданной заново, — с той же стороны, что и сама копия ([recreatedKeepMine], см.
+     * [earlierOverRecreated]): заголовки и задачи копии проекта, пункты чек-листов и связи с тегами. У новой копии
+     * они тоже свежее и перебили бы правки прежней — выполненные задачи проекта, отмеченные пункты. null — не тот случай.
+     */
+    private fun sideOfRecreated(mine: SyncRow, theirs: SyncRow, recreatedKeepMine: Map<String, Boolean>): SyncRow? {
+        val owner = when (mine.key.table) {
+            ITEMS -> mine.key.id
+            in ITEM_CHILDREN -> mine.values["itemId"] as? String
+            else -> return null
+        }
+        val keepMine = recreatedKeepMine[owner] ?: return null
+        return if (keepMine) mine else theirs
     }
 
     /**

@@ -81,9 +81,7 @@ class SyncDatabase @Inject constructor(private val database: AppDatabase) {
                     db.delete("sync_deletions", "tableName = ? AND recordId = ?", arrayOf<Any>(key.table, key.id))
                 }
             }
-            for (table in SyncTables.ORDER) {
-                rows.filter { it.key.table == table }.forEach { row -> upsert(table, row) }
-            }
+            SyncTables.inApplyOrder(rows).forEach { row -> upsert(row.key.table, row) }
             db.delete("sync_deletions", "deletedAt < ?", arrayOf<Any>(pruneBefore))
         } finally {
             SyncTriggers.endApplyingRemote(db)

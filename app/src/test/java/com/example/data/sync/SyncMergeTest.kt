@@ -287,6 +287,60 @@ class SyncMergeTest {
         assertEquals(0L, result.merged.rows.getValue(key("a")).values["status"])
     }
 
+    @Test
+    fun recreatedUntouchedCopy_doesNotOverrideEditedEarlierOne() {
+        // Телефон создал копию в полночь (50), в 100 её перенесли на другой день и подняли в списке. Десктоп, запущенный
+        // позже, до первого обмена сам создал ту же копию (тот же id) в 800 — со днём и местом по правилу
+        val edited = item(100, "repeatTemplateId" to "T", "status" to 0L, "creationDate" to 50L, "modificationDate" to 100L,
+            "startDate" to 6L, "sortOrder" to -503L)
+        val recreated = item(900, "repeatTemplateId" to "T", "status" to 0L, "creationDate" to 800L, "modificationDate" to 800L,
+            "startDate" to 3L, "sortOrder" to 28L)
+        val onDesktop = SyncMerge.merge(state(listOf(recreated)), state(listOf(edited)))
+        assertEquals(listOf(edited), onDesktop.applyLocally)
+        assertFalse(onDesktop.remoteChanged)
+        val onPhone = SyncMerge.merge(state(listOf(edited)), state(listOf(recreated)))
+        assertEquals(6L, onPhone.merged.rows.getValue(key("a")).values["startDate"])
+        assertTrue(onPhone.applyLocally.isEmpty())
+        assertTrue(onPhone.remoteChanged)
+    }
+
+    @Test
+    fun recreatedCopy_itsChecklistFollowsTheEarlierCopy() {
+        // В прежней копии отметили пункт; новая копия создала тот же пункт (тот же id) неотмеченным, но позже
+        val edited = item(100, "repeatTemplateId" to "T", "creationDate" to 50L, "modificationDate" to 50L)
+        val recreated = item(900, "repeatTemplateId" to "T", "creationDate" to 800L, "modificationDate" to 800L)
+        val checked = other("checklist_items", "c", 120, "id" to "c", "itemId" to "a", "isCompleted" to 1L)
+        val unchecked = other("checklist_items", "c", 900, "id" to "c", "itemId" to "a", "isCompleted" to 0L)
+        val result = SyncMerge.merge(state(listOf(recreated, unchecked)), state(listOf(edited, checked)))
+        assertEquals(1L, result.merged.rows.getValue(Key("checklist_items", "c")).values["isCompleted"])
+    }
+
+    @Test
+    fun recreatedProjectCopy_itsTasksFollowTheEarlierCopy() {
+        // Копию проекта создали здесь в 50, задачу в ней переименовали в 100. Там копию проекта создали заново в 800 —
+        // у её задачи своей отметки повтора нет, а правка (800) позже создания (799, порядок задач шаблона)
+        fun project(at: Long, created: Long) = other("items", "P", at, "id" to "P", "repeatTemplateId" to "T",
+            "creationDate" to created, "modificationDate" to created)
+        fun task(at: Long, created: Long, title: String) = other("items", "t", at, "id" to "t", "projectId" to "P",
+            "creationDate" to created, "modificationDate" to at, "title" to title)
+        val here = state(listOf(project(60, 50), task(100, 49, "переименована")))
+        val there = state(listOf(project(800, 800), task(800, 799, "как в шаблоне")))
+        val onPhone = SyncMerge.merge(here, there)
+        assertEquals("переименована", onPhone.merged.rows.getValue(Key("items", "t")).values["title"])
+        val onDesktop = SyncMerge.merge(there, here)
+        assertEquals("переименована", onDesktop.merged.rows.getValue(Key("items", "t")).values["title"])
+        assertEquals(setOf("P", "t"), onDesktop.applyLocally.map { it.key.id }.toSet())
+    }
+
+    @Test
+    fun recreatedCopyEditedLater_lastEditWins() {
+        // Новую копию уже правили (время правки позже создания) — это правка человека: решает время, как всегда
+        val earlier = item(100, "repeatTemplateId" to "T", "status" to 0L, "creationDate" to 50L, "modificationDate" to 100L, "title" to "старое")
+        val editedRecreated = item(900, "repeatTemplateId" to "T", "status" to 0L, "creationDate" to 800L, "modificationDate" to 900L, "title" to "новое")
+        val result = SyncMerge.merge(state(listOf(earlier)), state(listOf(editedRecreated)))
+        assertEquals("новое", result.merged.rows.getValue(key("a")).values["title"])
+    }
+
     // ---------------------------------------------------------------- удалённая копия повтора, созданная заново
 
     @Test

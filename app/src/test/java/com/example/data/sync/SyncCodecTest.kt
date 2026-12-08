@@ -70,4 +70,24 @@ class SyncCodecTest {
         assertEquals("x", SyncTables.keyOf("items", mapOf("id" to "x")))
         assertNull(SyncTables.keyOf("items", mapOf("title" to "no id")))
     }
+
+    @Test
+    fun applyOrder_projectBeforeItsHeadingsAndTasks() {
+        // Итог слияния в случайном порядке: задача под заголовком, пункт, задача проекта, заголовок, проект, область
+        fun r(table: String, id: String, vararg f: Pair<String, Any?>) = SyncRow(Key(table, id), 1, mapOf<String, Any?>("id" to id) + f)
+        val rows = listOf(
+            r("items", "task_h", "projectId" to "p", "headingId" to "h"),
+            r("checklist_items", "c", "itemId" to "task_h"),
+            r("items", "task_p", "projectId" to "p"),
+            r("items", "h", "projectId" to "p"),
+            r("items", "p"),
+            r("areas", "ar"),
+            r("unknown", "x")
+        )
+        val order = SyncTables.inApplyOrder(rows).map { it.key.id }
+        assertEquals("ar", order.first())
+        assertTrue(order.indexOf("p") < order.indexOf("h") && order.indexOf("p") < order.indexOf("task_p"))
+        assertTrue(order.indexOf("h") < order.indexOf("task_h") && order.indexOf("task_h") < order.indexOf("c"))
+        assertFalse("x" in order)
+    }
 }

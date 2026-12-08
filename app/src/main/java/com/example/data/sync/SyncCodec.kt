@@ -137,6 +137,24 @@ object SyncTables {
     /** В этом порядке записи вставляются (сначала те, на кого ссылаются); удаляются — в обратном */
     val ORDER = listOf("areas", "tags", "items", "item_tags", "checklist_items", "recurrence_rules")
 
+    /**
+     * Записи итога слияния в порядке вставки: по таблицам [ORDER], а среди задач — сначала проекты, затем их
+     * заголовки и задачи, затем задачи под заголовками. Итог слияния идёт в случайном порядке (HashMap), и задача,
+     * пришедшая раньше своего нового проекта, не проходила по внешнему ключу и молча пропускалась — от скопированного
+     * на другом устройстве проекта доходила только часть задач.
+     */
+    fun inApplyOrder(rows: Collection<SyncMerge.SyncRow>): List<SyncMerge.SyncRow> =
+        rows.filter { it.key.table in ORDER }.sortedWith(
+            compareBy({ ORDER.indexOf(it.key.table) }, { if (it.key.table == "items") itemDepth(it.values) else 0 })
+        )
+
+    /** Глубина задачи: 0 — ни на кого не ссылается (проект), 1 — в проекте (заголовок, задача), 2 — под заголовком */
+    private fun itemDepth(values: Map<String, Any?>): Int = when {
+        values["headingId"] != null -> 2
+        values["projectId"] != null -> 1
+        else -> 0
+    }
+
     /** Id записи: у связей задача–тег — «itemId|tagId», у остальных — поле id */
     fun keyOf(table: String, values: Map<String, Any?>): String? =
         if (table == "item_tags") {
