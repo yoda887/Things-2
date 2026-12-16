@@ -103,4 +103,20 @@ class SectionLimitsTest {
         assertEquals(listOf("a", "b"), rows.filterIsInstance<ItemWithChecklist>().map { it.item.id })
         assertEquals(2, rows.size)
     }
+
+    @Test
+    fun logbookSection_foldsBeyondLimit_andCollapsesBack() {
+        val limit = LogbookList.SECTION_LIMIT
+        val section = LogbookList.Section(LogbookList.Period.TODAY, 2026, 11, 0L, (1..limit + 2).map { t("t$it") })
+        val folded = com.example.ui.screens.home.components.LogbookScreen.folded(section, emptySet(), { "more $it" }, "less")
+        assertEquals(limit, folded.filterIsInstance<ItemWithChecklist>().size)
+        val toggle = folded.last() as com.example.ui.screens.home.components.ListToggleItem
+        assertEquals("more 2", toggle.label)
+        val open = com.example.ui.screens.home.components.LogbookScreen.folded(section, setOf(toggle.key), { "more $it" }, "less")
+        assertEquals(limit + 2, open.filterIsInstance<ItemWithChecklist>().size)
+        assertEquals("less", (open.last() as com.example.ui.screens.home.components.ListToggleItem).label)
+        // Короткий раздел — без плашки
+        val short = section.copy(entries = section.entries.take(limit))
+        assertEquals(short.entries, com.example.ui.screens.home.components.LogbookScreen.folded(short, emptySet(), { "" }, ""))
+    }
 }

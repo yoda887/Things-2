@@ -284,7 +284,14 @@ fun rememberFlattenedList(
             }
             // Шаблоны повторяющихся проектов — среди всех задач, не среди проектов
             ActiveScreen.AREA_DETAIL -> AreaScreen.rows(AreaList.content(area?.id, displayTasks, projects, templates = allTasks.map { it.item }, tagFilter = tagFilter, rules = repeatRules, inheritance = com.example.domain.tag.TagInheritance.Index(projects, areas)), isLaterItemsHidden)
-            ActiveScreen.LOGBOOK -> LogbookScreen.rows(LogbookList.sections(displayTasks, projects), todayLabel, yesterdayLabel)
+            // Длинный раздел — под плашкой «Показать ещё N», как разделы «В любое время»
+            ActiveScreen.LOGBOOK -> LogbookScreen.rows(LogbookList.sections(displayTasks, projects), todayLabel, yesterdayLabel) { section ->
+                LogbookScreen.folded(
+                    section, expandedLaterProjects,
+                    { hidden -> resources.getQuantityString(R.plurals.anytime_show_more, hidden, hidden) },
+                    resources.getString(R.string.anytime_show_less)
+                )
+            }
             // Поздние — сразу, после текущих в своих группах; выполненных на экране тега нет
             ActiveScreen.TAG_DETAIL -> TagScreen.rows(
                 TagList.content(tag?.title, displayTasks, allTasks, projects, areas, pinnedPlaces, rules = repeatRules)

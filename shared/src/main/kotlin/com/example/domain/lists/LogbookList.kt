@@ -35,6 +35,9 @@ object LogbookList {
 
     data class Section(val period: Period, val year: Int, val month: Int, val start: Long, val entries: List<Any>)
 
+    /** Сколько закрытого видно в разделе, пока его не раскрыли плашкой «Показать ещё». */
+    const val SECTION_LIMIT = 10
+
     /**
      * [entries] по разделам: закрытое сегодня, вчера, затем по месяцам — свежие сверху, пустых разделов нет.
      * Месяц, в который попали сегодня и вчера, содержит только то, что закрыто раньше.
