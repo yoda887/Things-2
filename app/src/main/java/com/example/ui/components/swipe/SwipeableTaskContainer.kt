@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -118,8 +119,12 @@ fun SwipeableTaskContainer(
     // Радиус скругления фона
     val cornerRadiusPx = with(density) { BACKGROUND_CORNER_RADIUS_DP.dp.toPx() }
 
+    val rowShape = ThingsTheme.shapes.rowShape
     Box(
+        // Как в Things: подложка и сдвигаемая строка не выходят за границы карточки. Обрезка — только на время
+        // свайпа, чтобы не срезать тень строки при перетаскивании
         modifier = modifier.fillMaxWidth()
+            .then(if (lockedDirection != SwipeDirection.NONE) Modifier.clip(rowShape) else Modifier)
     ) {
         // Слой 1: Цветной фон с иконкой (рисуется за сдвигаемой карточкой)
         if (lockedDirection != SwipeDirection.NONE) {
