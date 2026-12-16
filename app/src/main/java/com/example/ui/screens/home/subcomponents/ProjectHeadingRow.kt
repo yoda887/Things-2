@@ -93,6 +93,9 @@ fun ProjectHeadingRow(
     onToggleSelect: () -> Unit = {}
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    // Введённое название — пока база его не вернёт: запись асинхронная, и новый заголовок иначе на миг пустеет
+    var pendingTitle by remember(heading.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(heading.title) { if (heading.title == pendingTitle) pendingTitle = null }
     val found = com.example.ui.components.rememberFoundHighlight(isFound)
 
     Column(
@@ -122,10 +125,13 @@ fun ProjectHeadingRow(
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 if (isEditing) {
-                    HeadingTitleField(heading = heading, onCommit = onTitleCommit)
+                    HeadingTitleField(heading = heading, onCommit = { title ->
+                        if (title.isNotEmpty() && title != heading.title) pendingTitle = title
+                        onTitleCommit(title)
+                    })
                 } else {
                     Text(
-                        text = heading.title,
+                        text = pendingTitle ?: heading.title,
                         style = if (muted) headingTitleStyle.copy(color = ThingsTheme.colors.textSecondary) else headingTitleStyle,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
