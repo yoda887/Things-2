@@ -332,6 +332,7 @@
     <string name="backup_disconnect">Disconnect</string>
     <string name="backup_restore_title">Restore from backup?</string>
     <string name="backup_restore_message">All tasks on this phone will be replaced with the backup from %1$s. A copy of the current data stays on the phone. The app will restart.</string>
+    <string name="backup_choose">Choose a backup to restore:</string>
     <string name="backup_restore_confirm">Restore</string>
     <string name="backup_error_network">No connection to Google Drive. Try again later.</string>
     <string name="backup_error_access">Google Drive access was not granted.</string>

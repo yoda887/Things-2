@@ -50,4 +50,20 @@ class DriveBackupTest {
         assertFalse(BackupRules.isRestorable(9, 9, setOf("android_metadata")))
         assertFalse(BackupRules.isRestorable(0, 9, tables))
     }
+
+    @Test
+    fun archives_onePerDay_keepTwoNewest() {
+        val utc = java.time.ZoneOffset.UTC
+        val at = java.time.Instant.parse("2026-12-15T22:30:00Z").toEpochMilli()
+        assertEquals("things_backup_2026-12-15.db", DriveFiles.archiveName(at, utc))
+        // Тот же день — перезаписать без архива; другой день — сначала архив
+        assertFalse(DriveFiles.needsArchive(at, at + 3_600_000, utc))
+        assertTrue(DriveFiles.needsArchive(at, at + 2 * 3_600_000, utc))
+        // Основная копия в архивы не считается; остаются два самых новых дня
+        val files = listOf("2026-12-13", "2026-12-15", "2026-12-14").map { DriveFile(it, null, null, name = "things_backup_$it.db") } +
+            DriveFile("main", null, null, name = DriveFiles.BACKUP_NAME)
+        assertEquals(listOf("2026-12-13"), DriveFiles.excessArchives(files).map { it.id })
+        val parsed = DriveFiles.parseList("""{"files": [{"id": "a", "name": "things_backup_2026-12-15.db"}]}""")
+        assertEquals("things_backup_2026-12-15.db", parsed.single().name)
+    }
 }

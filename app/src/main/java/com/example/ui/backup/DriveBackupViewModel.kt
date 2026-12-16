@@ -39,10 +39,16 @@ class DriveBackupViewModel @Inject constructor(
 
     private enum class Action { CONNECT, BACKUP, RESTORE, SYNC, REFRESH }
     private var pendingAction: Action? = null
+    /** Какую копию восстанавливать — переживает окно согласия Google */
+    private var restoreId: String? = null
 
     fun connect() = request(Action.CONNECT)
     fun backupNow() = request(Action.BACKUP)
-    fun restore() = request(Action.RESTORE)
+    /** Восстановить копию [backupId] из [DriveBackupManager.State.backups]; null — основную */
+    fun restore(backupId: String? = null) {
+        restoreId = backupId
+        request(Action.RESTORE)
+    }
     fun syncNow() = request(Action.SYNC)
 
     /** Карточка показана: освежить аккаунт и копию — без окон Google (не подключено или доступ отозван — молча) */
@@ -98,7 +104,7 @@ class DriveBackupViewModel @Inject constructor(
             Action.CONNECT -> Unit
             Action.REFRESH -> manager.refresh(token)
             Action.BACKUP -> manager.backupNow(token)
-            Action.RESTORE -> if (manager.restore(token) == true) manager.restartApp()
+            Action.RESTORE -> if (manager.restore(token, restoreId) == true) manager.restartApp()
             Action.SYNC -> sync.sync(token)
         }
     }

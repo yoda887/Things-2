@@ -21,7 +21,8 @@ import javax.inject.Singleton
 
 /**
  * Резервная копия базы в Google Drive: «Зберегти зараз», «Відновити з копії» и автоматическая копия раз в день
- * (WorkManager, только с сетью). На Drive — одна копия, каждая запись её заменяет.
+ * (WorkManager, только с сетью). На Drive — основная копия и до двух копий прошлых дней: запись в новый день сначала
+ * сохраняет прежнюю основную копию копией её дня ([DriveBackupApi.archiveBeforeOverwrite]).
  */
 @Singleton
 class DriveBackupManager @Inject constructor(
@@ -42,8 +43,13 @@ class DriveBackupManager @Inject constructor(
         val email: String? = null,
         /** На этом телефоне только образцы новой базы, а на Drive есть копия — предложить восстановить из неё */
         val offerRestore: Boolean = false,
+        /** Копии на Drive, свежие сверху: основная и копии прошлых дней — из них выбирают, что восстановить */
+        val backups: List<Backup> = emptyList(),
         val error: Error? = null
     )
+
+    /** Копия на Drive: файл [id], сделана в [at] */
+    data class Backup(val id: String, val at: Long)
 
     /** NETWORK — нет интернета; SERVER — Google временно недоступен; ACCESS — доступ отозван, подключить заново */
     enum class Error { NETWORK, SERVER, ACCESS, NO_BACKUP, BAD_BACKUP }
@@ -87,19 +93,23 @@ class DriveBackupManager @Inject constructor(
     suspend fun refresh(token: String) = operation {
         val email = api.accountEmail(token)
         prefs.edit().putString(KEY_EMAIL, email).apply()
-        val remote = api.find(token)
-        val remoteAt = DriveFiles.parseTime(remote?.modifiedTime)
-        remember(remoteAt)
+        val remoteAt = listBackups(token)
         _state.update { it.copy(email = email, offerRestore = remoteAt != null && database.hasOnlySeedData()) }
     }
 
-    /** Записать копию базы на Drive (вместо прежней) */
+    /** Записать копию базы на Drive (вместо прежней; прежняя из другого дня остаётся копией своего дня) */
     suspend fun backupNow(token: String): Boolean? = operation {
         val snapshot = database.snapshot()
         try {
             val existing = api.find(token)
+            // Копия прошлого дня — по возможности: её сбой не должен помешать сохранить сегодняшнюю
+            try {
+                api.archiveBeforeOverwrite(token, existing)
+            } catch (e: java.io.IOException) {
+                android.util.Log.w("DriveBackup", "Archive of previous backup failed: ${e.message}")
+            }
             api.upload(token, snapshot, existing?.id)
-            remember(DriveFiles.parseTime(api.find(token)?.modifiedTime) ?: System.currentTimeMillis())
+            if (listBackups(token) == null) remember(System.currentTimeMillis())
             _state.update { it.copy(offerRestore = false) }
             true
         } finally {
@@ -108,18 +118,18 @@ class DriveBackupManager @Inject constructor(
     }
 
     /**
-     * Заменить базу копией с Drive. Копия сначала скачивается и проверяется; нынешняя база сохраняется на телефоне.
-     * true — база заменена, приложение нужно перезапустить ([restartApp]).
+     * Заменить базу копией с Drive — [backupId] из [State.backups] или, без него, основной. Копия сначала скачивается и
+     * проверяется; нынешняя база сохраняется на телефоне. true — база заменена, приложение нужно перезапустить ([restartApp]).
      */
-    suspend fun restore(token: String): Boolean? = operation {
-        val remote = api.find(token)
-        if (remote == null) {
+    suspend fun restore(token: String, backupId: String? = null): Boolean? = operation {
+        val remoteId = backupId ?: api.find(token)?.id
+        if (remoteId == null) {
             _state.update { it.copy(error = Error.NO_BACKUP) }
             return@operation false
         }
         val downloaded = File(context.cacheDir, "restore_${DriveFiles.BACKUP_NAME}")
         try {
-            api.download(token, remote.id, downloaded)
+            api.download(token, remoteId, downloaded)
             if (!database.isRestorable(downloaded)) {
                 _state.update { it.copy(error = Error.BAD_BACKUP) }
                 return@operation false
@@ -146,6 +156,18 @@ class DriveBackupManager @Inject constructor(
 
     /** Ошибка показана — убрать */
     fun clearError() = _state.update { it.copy(error = null) }
+
+    /** Узнать копии на Drive — основную и прошлых дней; время основной (нет — null) */
+    private suspend fun listBackups(token: String): Long? {
+        val main = api.find(token)
+        val remoteAt = DriveFiles.parseTime(main?.modifiedTime)
+        remember(remoteAt)
+        val backups = (listOfNotNull(main) + api.archives(token)).mapNotNull { file ->
+            DriveFiles.parseTime(file.modifiedTime)?.let { Backup(file.id, it) }
+        }
+        _state.update { it.copy(backups = backups) }
+        return remoteAt
+    }
 
     private fun remember(remoteAt: Long?) {
         prefs.edit().putLong(KEY_REMOTE_AT, remoteAt ?: 0L).apply()

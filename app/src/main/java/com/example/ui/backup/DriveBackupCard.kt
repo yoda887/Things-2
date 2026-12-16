@@ -45,7 +45,8 @@ import com.example.ui.theme.dimens
 
 /**
  * Карточка на главном экране: резервная копия базы в скрытой папке приложения на Google Drive — подключить,
- * «Зберегти зараз», «Відновити з копії» (с подтверждением: нынешние данные заменятся) и автоматическая копия раз в день.
+ * «Зберегти зараз», «Відновити з копії» (выбор из копий за разные дни, с подтверждением: нынешние данные заменятся) и
+ * автоматическая копия раз в день.
  */
 @Composable
 fun DriveBackupCard(
@@ -58,6 +59,9 @@ fun DriveBackupCard(
     val state by viewModel.state.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
     var confirmRestore by remember { mutableStateOf(false) }
+    // Копий несколько — «Відновити з копії» раскрывает их даты; выбранная — в подтверждение (null — основная)
+    var chooseRestore by remember { mutableStateOf(false) }
+    var restoreTarget by remember { mutableStateOf<DriveBackupManager.Backup?>(null) }
 
     // Окно Google (аккаунт и согласие на доступ к скрытой папке Drive) — его ответ продолжает действие
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -153,11 +157,29 @@ fun DriveBackupCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TextButton(onClick = { confirmRestore = true }, enabled = !state.busy && remoteAt != null) {
+                    TextButton(
+                        onClick = { if (state.backups.size > 1) chooseRestore = !chooseRestore else confirmRestore = true },
+                        enabled = !state.busy && remoteAt != null
+                    ) {
                         Text(stringResource(R.string.backup_restore), style = ThingsTheme.type.bodyMedium)
                     }
                     TextButton(onClick = viewModel::disconnect, enabled = !state.busy) {
                         Text(stringResource(R.string.backup_disconnect), style = ThingsTheme.type.bodyMedium.copy(color = textSecondaryColor))
+                    }
+                }
+                if (chooseRestore) {
+                    Text(stringResource(R.string.backup_choose), style = ThingsTheme.type.caption.copy(color = textSecondaryColor))
+                    state.backups.forEach { backup ->
+                        TextButton(
+                            onClick = {
+                                restoreTarget = backup
+                                chooseRestore = false
+                                confirmRestore = true
+                            },
+                            enabled = !state.busy
+                        ) {
+                            Text(formatBackupTime(backup.at), style = ThingsTheme.type.bodyMedium)
+                        }
                     }
                 }
 
@@ -210,14 +232,18 @@ fun DriveBackupCard(
     if (confirmRestore) {
         ThingsConfirmDialog(
             title = stringResource(R.string.backup_restore_title),
-            message = stringResource(R.string.backup_restore_message, state.remoteBackupAt?.let { formatBackupTime(it) }.orEmpty()),
+            message = stringResource(R.string.backup_restore_message, (restoreTarget?.at ?: state.remoteBackupAt)?.let { formatBackupTime(it) }.orEmpty()),
             confirmText = stringResource(R.string.backup_restore_confirm),
             dismissText = stringResource(R.string.cancel),
             onConfirm = {
                 confirmRestore = false
-                viewModel.restore()
+                viewModel.restore(restoreTarget?.id)
+                restoreTarget = null
             },
-            onDismiss = { confirmRestore = false }
+            onDismiss = {
+                confirmRestore = false
+                restoreTarget = null
+            }
         )
     }
 }

@@ -343,6 +343,7 @@
     <string name="backup_disconnect">Відключити</string>
     <string name="backup_restore_title">Відновити з копії?</string>
     <string name="backup_restore_message">Усі завдання на цьому телефоні буде замінено копією від %1$s. Копія поточних даних залишиться на телефоні. Застосунок перезапуститься.</string>
+    <string name="backup_choose">Оберіть копію для відновлення:</string>
     <string name="backup_restore_confirm">Відновити</string>
     <string name="backup_error_network">Немає зв’язку з Google Drive. Спробуйте пізніше.</string>
     <string name="backup_error_access">Доступ до Google Drive не надано.</string>

@@ -67,6 +67,38 @@ class DriveBackupApi @Inject constructor() {
         DriveFiles.parseId(call(request)) ?: existingId ?: throw IOException("Drive did not return file id")
     }
 
+    /** Копии прошлых дней ([DriveFiles.ARCHIVE_PREFIX]), свежие сверху */
+    suspend fun archives(token: String): List<DriveFile> = withContext(Dispatchers.IO) {
+        // contains для имени в Drive — поиск по началу имени
+        val url = "$FILES_URL?spaces=appDataFolder" +
+            "&q=" + java.net.URLEncoder.encode("name contains '${DriveFiles.ARCHIVE_PREFIX}' and trashed=false", "UTF-8") +
+            "&fields=" + java.net.URLEncoder.encode("files(id,name,modifiedTime,size,md5Checksum)", "UTF-8")
+        val body = call(Request.Builder().url(url).header(AUTH, bearer(token)).get().build())
+        DriveFiles.parseList(body).filter { it.name?.startsWith(DriveFiles.ARCHIVE_PREFIX) == true }.sortedByDescending { it.name }
+    }
+
+    /**
+     * Перед перезаписью основной копии [current]: сделана в другой день — сохранить её копией прошлого дня (копирует
+     * сам Drive, со временем оригинала), лишние копии прошлых дней удалить. Сегодняшняя копия просто перезаписывается
+     */
+    suspend fun archiveBeforeOverwrite(token: String, current: DriveFile?) {
+        val at = DriveFiles.parseTime(current?.modifiedTime) ?: return
+        if (current == null || !DriveFiles.needsArchive(at, System.currentTimeMillis())) return
+        val name = DriveFiles.archiveName(at)
+        if (find(token, name) == null) withContext(Dispatchers.IO) {
+            val metadata = """{"name":"$name","parents":["appDataFolder"],"modifiedTime":"${current.modifiedTime}"}"""
+            call(
+                Request.Builder().url("$FILES_URL/${current.id}/copy?fields=id").header(AUTH, bearer(token))
+                    .post(metadata.toRequestBody(JSON_TYPE)).build()
+            )
+        }
+        DriveFiles.excessArchives(archives(token)).forEach { old ->
+            withContext(Dispatchers.IO) {
+                call(Request.Builder().url("$FILES_URL/${old.id}").header(AUTH, bearer(token)).delete().build())
+            }
+        }
+    }
+
     /** Адрес аккаунта Google, к чьему Drive есть доступ */
     suspend fun accountEmail(token: String): String? = withContext(Dispatchers.IO) {
         val url = "https://www.googleapis.com/drive/v3/about?fields=" + java.net.URLEncoder.encode("user(emailAddress)", "UTF-8")
