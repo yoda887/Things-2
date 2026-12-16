@@ -240,6 +240,8 @@ fun ThingsSearchOverlay(
     // Карточка измерена и со следующего кадра рисуется на месте источника: только теперь
     // можно прятать поле стартового экрана, иначе между ними остаётся пустой кадр
     onMorphReady: () -> Unit = {},
+    // Где окно поиска на экране (в координатах корня): из него вырастает найденный экран
+    onCardBounds: (Rect) -> Unit = {},
     currentScreen: ActiveScreen = ActiveScreen.HOME,
     currentProject: Item? = null,
     currentArea: Area? = null,
@@ -576,7 +578,7 @@ fun ThingsSearchOverlay(
                 // Координаты до слоя — итоговое место карточки без учёта морфинга
                 .onGloballyPositioned {
                     val wasMeasured = cardBoundsInRoot != null
-                    cardBoundsInRoot = Rect(it.positionInRoot(), it.size.toSize())
+                    cardBoundsInRoot = Rect(it.positionInRoot(), it.size.toSize()).also(onCardBounds)
                     if (!wasMeasured) onMorphReady()
                 }
                 .graphicsLayer {

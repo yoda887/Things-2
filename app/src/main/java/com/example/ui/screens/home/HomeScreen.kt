@@ -92,6 +92,8 @@ private const val FAB_SHOW_FADE_MS = 220
 private const val FAB_HIDE_FADE_MS = 180
 // Переход из Quick Find к найденной задаче — экран проступает под гаснущим окном
 private const val SEARCH_RESULT_CROSSFADE_MS = 120
+/** Найденный экран вырастает из окна поиска с этой доли размера */
+private const val SEARCH_RESULT_START_SCALE = 0.6f
 
 
 /**
@@ -198,12 +200,13 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
         }
     }
 
-    // Следующий переход между экранами — простое проявление (см. navigateTo)
+    // Следующий переход между экранами — из окна поиска (см. navigateTo)
     var crossfadeNavigation by remember { mutableStateOf(false) }
+    // Центр окна поиска в долях экрана — оттуда вырастает найденный экран
+    var searchOrigin by remember { mutableStateOf(TransformOrigin(0.5f, 0.2f)) }
 
     /**
-     * @param crossfade переход из Quick Find к найденной задаче: как в Things 3, новый экран просто
-     *   проступает под гаснущим окном поиска, без роста из точки
+     * @param crossfade переход из Quick Find к найденному: новый экран вырастает из окна поиска, пока оно гаснет
      */
     fun navigateTo(screen: ActiveScreen, entityId: String? = null, crossfade: Boolean = false) {
         // Главный экран — всегда дно стека: к нему возвращаемся, а не открываем второй поверх
@@ -506,7 +509,11 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
                 navController = navController,
                 startDestination = HomeRoute,
                 enterTransition = {
-                    if (crossfadeNavigation) fadeIn(animationSpec = tween(durationMillis = SEARCH_RESULT_CROSSFADE_MS)) else scaleIn(
+                    if (crossfadeNavigation) scaleIn(
+                        initialScale = SEARCH_RESULT_START_SCALE,
+                        transformOrigin = searchOrigin,
+                        animationSpec = tween(durationMillis = ThingsMotion.STANDARD, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(durationMillis = ThingsMotion.BASE)) else scaleIn(
                         initialScale = 0f,
                         transformOrigin = TransformOrigin.Center,
                         animationSpec = tween(durationMillis = ThingsMotion.STANDARD, easing = FastOutSlowInEasing)
@@ -835,6 +842,11 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
                     com.example.ui.components.LocalRepeatRules provides searchRepeatRules
                 ) {
                 ThingsSearchOverlay(
+                    onCardBounds = { card ->
+                        if (rootView.width > 0 && rootView.height > 0) {
+                            searchOrigin = TransformOrigin(card.center.x / rootView.width, card.center.y / rootView.height)
+                        }
+                    },
                     morphSource = searchMorphSource,
                     morphFromWideField = searchFromWideField,
                     wasPulled = searchWasPulled,
