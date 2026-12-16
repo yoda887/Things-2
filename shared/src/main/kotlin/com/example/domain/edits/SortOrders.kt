@@ -59,7 +59,11 @@ object SortOrders {
             return original.item.sortOrder != index ||
                 original.item.isTonight != item.isTonight ||
                 original.item.startDate != item.startDate ||
-                original.item.headingId != item.headingId
+                original.item.headingId != item.headingId ||
+                // Перенос в другую группу «В любое время» меняет проект или область
+                original.item.projectId != item.projectId ||
+                original.item.areaId != item.areaId ||
+                original.item.start != item.start
         }
         val updated = order.mapIndexed { index, wrapper ->
             if (wrapper.changedAt(index)) {

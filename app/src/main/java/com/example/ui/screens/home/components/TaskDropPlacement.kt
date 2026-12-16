@@ -57,7 +57,8 @@ fun dropListOf(
     ActiveScreen.UPCOMING -> DropList.Upcoming(upcomingDayStarts)
     ActiveScreen.PROJECT_DETAIL -> DropList.Project(projectHeadingIds)
     ActiveScreen.AREA_DETAIL -> DropList.Area(bounds)
-    ActiveScreen.ANYTIME, ActiveScreen.SOMEDAY -> DropList.ByPlace
+    ActiveScreen.ANYTIME -> DropList.Anytime
+    ActiveScreen.SOMEDAY -> DropList.ByPlace
     ActiveScreen.LOGBOOK -> DropList.Logbook
     ActiveScreen.HOME, ActiveScreen.INBOX, ActiveScreen.SEARCH, ActiveScreen.TAG_DETAIL -> DropList.Plain
     // В особых списках проектов задач нет — переставлять нечего

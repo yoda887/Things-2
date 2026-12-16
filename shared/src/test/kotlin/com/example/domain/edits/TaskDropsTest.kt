@@ -122,4 +122,28 @@ class TaskDropsTest {
         // Без группировки — обмен как прежде
         assertEquals(listOf("a2", "b1", "a1", "e1"), TaskDrops.plan(list, "a1", DropTarget.Task("b1"), DropList.Today(), movingDown = true)?.map { it.item.id })
     }
+
+    @Test
+    fun anytime_dropIntoOtherGroup_takesItsPlace_somedayRejects() {
+        val a1 = ItemWithChecklist(Item(id = "a1", title = "a1", projectId = "pa", headingId = "h"))
+        val b1 = ItemWithChecklist(Item(id = "b1", title = "b1", projectId = "pb", headingId = "hb"))
+        val c1 = ItemWithChecklist(Item(id = "c1", title = "c1", areaId = "area"))
+        val list = listOf(a1, b1, c1)
+        // В проект соседней задачи — с её подзаголовком; подзаголовок старого проекта не идёт с задачей
+        val intoProject = drop(list, "a1", DropTarget.Task("b1"), down = true, dropList = DropList.Anytime)!!.first { it.item.id == "a1" }.item
+        assertEquals("pb", intoProject.projectId)
+        assertEquals("hb", intoProject.headingId)
+        // В область — без проекта и подзаголовка
+        val intoArea = drop(list, "a1", DropTarget.Task("c1"), down = true, dropList = DropList.Anytime)!!.first { it.item.id == "a1" }.item
+        assertNull(intoArea.projectId)
+        assertEquals("area", intoArea.areaId)
+        assertNull(intoArea.headingId)
+        // «Когда-нибудь» — по-прежнему только внутри своей группы
+        assertNull(drop(list, "a1", DropTarget.Task("b1"), down = true, dropList = DropList.ByPlace))
+        // Группа выбранных — за ведущей в её место
+        assertEquals("pb", TaskDrops.follower(c1, b1.item, inProject = false, byPlace = true).item.projectId)
+        // Смена места сохраняется вместе с порядком
+        val moved = listOf(b1, a1.copy(item = intoProject))
+        assertEquals(listOf("a1"), SortOrders.afterReorder(moved, listOf(a1.copy(item = a1.item.copy(sortOrder = 1)), b1)).changed.map { it.id })
+    }
 }

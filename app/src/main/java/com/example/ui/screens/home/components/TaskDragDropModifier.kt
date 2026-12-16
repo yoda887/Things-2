@@ -65,6 +65,9 @@ fun Modifier.taskDragAndDrop(
                 // ближайшей целью сверху, а обработчик их отклонял — задача упиралась в них
                 // и не могла подняться выше
                 keyStr in TaskListKeys.nonDroppable -> false
+                // «В любое время»: шапки групп (проект, область) — не цели, иначе задача упирается в них и не
+                // переходит в соседнюю группу; цели — только задачи
+                screen == ActiveScreen.ANYTIME && localTasksList.none { it.item.id == keyStr } -> false
                 // Задачи, а также заголовки: экрана, вечерней секции и дня
                 else -> true
             }
@@ -137,7 +140,10 @@ fun Modifier.taskDragAndDrop(
                     val orderedOtherBatch = batchKeys.drop(1).mapNotNull { key ->
                         localTasksList.firstOrNull { it.item.id == key }
                     }.map { wrapper ->
-                        TaskDrops.follower(wrapper, leadingTask.item, inProject = screen == ActiveScreen.PROJECT_DETAIL)
+                        TaskDrops.follower(
+                            wrapper, leadingTask.item, inProject = screen == ActiveScreen.PROJECT_DETAIL,
+                            byPlace = screen == ActiveScreen.ANYTIME
+                        )
                     }
                     remainingList.addAll(leadingIdx + 1, orderedOtherBatch)
                     remainingList

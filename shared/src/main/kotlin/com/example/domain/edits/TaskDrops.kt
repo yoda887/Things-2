@@ -36,8 +36,10 @@ sealed interface DropList {
     data class Project(val headingIds: List<String>) : DropList
     /** Область: разделы задаются свойствами задачи по границам дня [bounds] */
     data class Area(val bounds: DayBounds) : DropList
-    /** «В любое время» и «Когда-нибудь»: группы по проектам и областям */
+    /** «Когда-нибудь»: группы по проектам и областям, задача остаётся в своей */
     data object ByPlace : DropList
+    /** «В любое время»: группы по проектам и областям; задача, перенесённая в чужую группу, переходит в её место */
+    data object Anytime : DropList
     /** «Журнал»: порядок по дате закрытия, переставлять нечего */
     data object Logbook : DropList
     /** Прочие списки: простой обмен */
@@ -88,8 +90,12 @@ object TaskDrops {
      * ([inProject]) — и под её подзаголовок. На других экранах задачи группы могут быть из разных
      * проектов — их подзаголовки не трогаем.
      */
-    fun follower(task: ItemWithChecklist, leader: Item, inProject: Boolean): ItemWithChecklist {
+    fun follower(task: ItemWithChecklist, leader: Item, inProject: Boolean, byPlace: Boolean = false): ItemWithChecklist {
         var updated = task
+        // «В любое время»: группа выбранных переходит в место ведущей задачи
+        if (byPlace && placeKey(updated.item) != placeKey(leader)) {
+            updated = updated.copy(item = movedToPlaceOf(updated.item, leader))
+        }
         if (inProject && updated.item.headingId != leader.headingId) {
             updated = updated.copy(item = updated.item.copy(headingId = leader.headingId))
         }
@@ -339,6 +345,10 @@ object TaskDrops {
         if (dropList == DropList.ByPlace && placeKey(hoveredTask.item) != placeKey(moved.item)) {
             return null
         }
+        // «В любое время»: в чужой группе задача переходит в проект или область соседней задачи — как «Переместить»
+        if (dropList == DropList.Anytime && placeKey(hoveredTask.item) != placeKey(moved.item)) {
+            moved = moved.copy(item = movedToPlaceOf(moved.item, hoveredTask.item))
+        }
 
         // Дневная часть «Сегодня» по проектам и областям: внутри дня обмен с чужой группой не меняет группу —
         // задача перескочила бы туда и тут же вернулась
@@ -359,6 +369,10 @@ object TaskDrops {
         next.add(toIndex, moved)
         return next
     }
+
+    /** [task] в проекте и области задачи [other] (в её подзаголовке, если проект тот же), по правилу [TaskMoves] */
+    private fun movedToPlaceOf(task: Item, other: Item): Item =
+        TaskMoves.moved(task, MoveTarget.Place(other.projectId, other.areaId, other.headingId?.takeIf { other.projectId != null }))
 
     /** Группа задачи «по месту»: проект, иначе область (см. [PlaceGroups]). */
     private fun placeKey(item: Item): String? =
