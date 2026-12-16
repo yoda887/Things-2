@@ -1,26 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Значок уведомлений — знак Things из ic_launcher_monochrome.xml (одноцветный, как требует строка состояния),
-     окно 64×64 вокруг рамки знака вместо полного поля адаптивной иконки 108×108 -->
+<!-- Значок уведомлений — отмеченный чекбокс Things: залитый скруглённый квадрат, галочка вырезана насквозь
+     (строка состояния показывает значок одним цветом, мелкие детали знака приложения там сливаются) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="64"
-    android:viewportHeight="64">
-    <group
-        android:translateX="-22"
-        android:translateY="-22">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M36.04 25.78H71.96A10.26 10.26 0 0 1 82.22 36.04V71.96A10.26 10.26 0 0 1 71.96 82.22H36.04A10.26 10.26 0 0 1 25.78 71.96V36.04A10.26 10.26 0 0 1 36.04 25.78Z M34.02 29.7H73.98A4.32 4.32 0 0 1 78.3 34.02V73.98A4.32 4.32 0 0 1 73.98 78.3H34.02A4.32 4.32 0 0 1 29.7 73.98V34.02A4.32 4.32 0 0 1 34.02 29.7Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M39.74 80.06H68.47V82.22A2.02 2.02 0 0 0 66.46 84.24V108H41.76V84.24A2.02 2.02 0 0 0 39.74 82.22Z" />
-        <path
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="4.68"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:pathData="M43.92 53.93 L52.24 62.03 Q59.2 51.61 67.21 41.98" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M7,3H17A4,4 0 0 1 21,7V17A4,4 0 0 1 17,21H7A4,4 0 0 1 3,17V7A4,4 0 0 1 7,3Z M10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z" />
 </vector>
