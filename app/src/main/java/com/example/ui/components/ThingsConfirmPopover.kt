@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -80,7 +81,9 @@ fun ThingsConfirmPopover(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    above: Boolean = false
+    above: Boolean = false,
+    // Красная — для удаления; необратимого нет (снять отметку) — синяя
+    confirmColor: Color = ThingsTheme.colors.danger
 ) {
     val density = LocalDensity.current
     val margin = with(density) { ThingsSpacing.S.roundToPx() }
@@ -199,7 +202,7 @@ fun ThingsConfirmPopover(
             ) {
                 Text(
                     text = confirmText,
-                    color = ThingsTheme.colors.danger,
+                    color = confirmColor,
                     style = ThingsTheme.type.dialogBody
                 )
             }

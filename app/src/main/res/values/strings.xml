@@ -370,4 +370,6 @@
     <string name="place_pill_open_project">Go to Project</string>
     <string name="place_pill_open_area">Go to Area</string>
     <string name="place_pill_move">Move…</string>
+    <string name="logbook_uncheck_message">This to-do is already logged. Are you sure you want to mark it as incomplete?</string>
+    <string name="logbook_mark_incomplete">Mark as Incomplete</string>
 </resources>

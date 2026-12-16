@@ -116,6 +116,7 @@ fun TaskItemRow(
 ) {
     val scope = rememberCoroutineScope()
     var localCompleted by remember(task.isCompleted) { mutableStateOf(task.isCompleted) }
+    var showUncheckConfirm by remember { mutableStateOf(false) }
     var completionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Несколько быстрых отметок уходят группой (CompletionBatch экрана)
     val completionBatch = com.example.ui.components.LocalCompletionBatch.current
@@ -295,6 +296,11 @@ fun TaskItemRow(
                         onCheckedChange = onCheckedChange@{
                             // Задачу шаблона повторяющегося проекта не отмечают — отмечают её копии
                             if (task.isTemplatePart) return@onCheckedChange
+                            // Как в Things: задачу из «Журнала» возвращают в работу только после подтверждения
+                            if (screen == ActiveScreen.LOGBOOK && task.isClosed) {
+                                showUncheckConfirm = true
+                                return@onCheckedChange
+                            }
                             val newChecked = !localCompleted
                             localCompleted = newChecked
                             completionJob?.cancel()
@@ -349,6 +355,18 @@ fun TaskItemRow(
                         isCancelled = isSearchLogbookStyle && isCancelledTask,
                         modifier = Modifier
                             .testTag("task_checkbox")
+                    )
+                    com.example.ui.components.ThingsConfirmPopover(
+                        expanded = showUncheckConfirm,
+                        message = stringResource(R.string.logbook_uncheck_message),
+                        confirmText = stringResource(R.string.logbook_mark_incomplete),
+                        confirmColor = ThingsTheme.colors.accent,
+                        onConfirm = {
+                            showUncheckConfirm = false
+                            localCompleted = false
+                            onToggle()
+                        },
+                        onDismiss = { showUncheckConfirm = false }
                     )
                 }
             }

@@ -766,7 +766,11 @@ fun AnimatedTaskItem(
                             textPrimaryColor = textPrimaryColor,
                             textSecondaryColor = textSecondaryColor,
                             dividerColor = dividerColor,
-                            onToggle = { onEvent(ThingsCategoryListEvent.ToggleTask(taskWrapper)) },
+                            // Отменённую задачу чекбокс возвращает в работу, а не отмечает выполненной
+                            onToggle = {
+                                if (task.status == Item.STATUS_CANCELLED) onEvent(ThingsCategoryListEvent.ToggleTaskCancel(task.id))
+                                else onEvent(ThingsCategoryListEvent.ToggleTask(taskWrapper))
+                            },
                             onClick = {
                                 if (isSelectionMode) {
                                     onToggleSelect()

@@ -389,4 +389,6 @@
     <string name="place_pill_open_project">Перейти к проекту</string>
     <string name="place_pill_open_area">Перейти к области</string>
     <string name="place_pill_move">Переместить…</string>
+    <string name="logbook_uncheck_message">Эта задача уже в журнале. Вы уверены, что хотите отметить её как невыполненную?</string>
+    <string name="logbook_mark_incomplete">Отметить как невыполненную</string>
 </resources>
