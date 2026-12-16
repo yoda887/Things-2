@@ -174,20 +174,15 @@ fun QuickAddDialog(
 
     val currentArea = remember(selectedAreaId, areas) { areas.firstOrNull { it.id == selectedAreaId } }
 
-    val destinationName = if (currentProject != null) {
-        currentProject.name
-    } else if (currentArea != null) {
-        currentArea.title
-    } else if (noProjectChosen) {
-        androidx.compose.ui.res.stringResource(com.example.R.string.move_no_project)
-    } else {
-        when (section) {
-            TaskSection.TODAY -> if (isTonight) androidx.compose.ui.res.stringResource(com.example.R.string.category_this_evening) else androidx.compose.ui.res.stringResource(com.example.R.string.category_today)
-            TaskSection.UPCOMING -> androidx.compose.ui.res.stringResource(com.example.R.string.category_upcoming)
-            TaskSection.ANYTIME -> androidx.compose.ui.res.stringResource(com.example.R.string.category_anytime)
-            TaskSection.SOMEDAY -> androidx.compose.ui.res.stringResource(com.example.R.string.category_someday)
-            else -> androidx.compose.ui.res.stringResource(com.example.R.string.category_inbox)
-        }
+    // Место назначения — только проект, область, «Входящие» или «Без проекта»: дата видна строкой выше, и задача
+    // с датой без проекта уже не во «Входящих»
+    val showNoProject = noProjectChosen ||
+        (currentProject == null && currentArea == null && section != TaskSection.INBOX)
+    val destinationName = when {
+        currentProject != null -> currentProject.name
+        currentArea != null -> currentArea.title
+        showNoProject -> androidx.compose.ui.res.stringResource(com.example.R.string.move_no_project)
+        else -> androidx.compose.ui.res.stringResource(com.example.R.string.category_inbox)
     }
 
     val density = LocalDensity.current
@@ -739,12 +734,10 @@ fun QuickAddDialog(
                         // Кнопка выбора назначения. Как в Things: «Входящие» — серым контурным значком и серым
                         // текстом; проект (кольцо прогресса), область и «Без проекта» — цветом акцента; список — своим
                         // значком. Длинное название обрезается многоточием и не залезает под «Сохранить»
-                        val destinationAccent = currentProject != null || currentArea != null || noProjectChosen
-                        val destinationColor = if (destinationAccent) ThingsTheme.colors.accent else ThingsTheme.colors.textSecondary
+                        val inboxIcon = currentProject == null && currentArea == null && !showNoProject
+                        val destinationColor = if (inboxIcon) ThingsTheme.colors.textSecondary else ThingsTheme.colors.accent
                         // Значок «Входящие» (Material) уже своего места: весь ряд сдвигается влево на поле рисунка, чтобы
                         // край рисунка был под краем чекбокса
-                        val inboxIcon = currentProject == null && !noProjectChosen && currentArea == null && section !in
-                            setOf(TaskSection.TODAY, TaskSection.UPCOMING, TaskSection.ANYTIME, TaskSection.SOMEDAY)
                         Row(
                             modifier = Modifier
                                 .offset(x = if (inboxIcon) -QUICK_ADD_INBOX_GLYPH_INSET else androidx.compose.ui.unit.Dp.Hairline)
@@ -764,17 +757,10 @@ fun QuickAddDialog(
                                     modifier = Modifier.size(ThingsIconSize.L)
                                 )
                                 Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
-                            } else if (!noProjectChosen) {
-                                val (destinationIcon, destinationTint) = when {
-                                    currentArea != null -> AppIcons.Area to ThingsTheme.colors.accent
-                                    else -> when (section) {
-                                        TaskSection.TODAY -> AppIcons.Today to ThingsTheme.colors.today
-                                        TaskSection.UPCOMING -> AppIcons.Upcoming to ThingsTheme.colors.upcoming
-                                        TaskSection.ANYTIME -> AppIcons.Anytime to ThingsTheme.colors.anytime
-                                        TaskSection.SOMEDAY -> AppIcons.Someday to ThingsTheme.colors.someday
-                                        else -> androidx.compose.material.icons.Icons.Outlined.Inbox to ThingsTheme.colors.textSecondary
-                                    }
-                                }
+                            } else if (currentArea != null || inboxIcon) {
+                                val (destinationIcon, destinationTint) =
+                                    if (currentArea != null) AppIcons.Area to ThingsTheme.colors.accent
+                                    else androidx.compose.material.icons.Icons.Outlined.Inbox to ThingsTheme.colors.textSecondary
                                 Icon(
                                     imageVector = destinationIcon,
                                     contentDescription = stringResource(R.string.cd_destination),
