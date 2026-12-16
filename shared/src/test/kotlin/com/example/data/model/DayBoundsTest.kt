@@ -100,8 +100,18 @@ class DayBoundsTest {
     fun `горящий дедлайн копии повтора поднимает её в Today`() {
         assertFalse(bounds.isDueSoon(noonInDays(1)))
         assertTrue(bounds.isDueSoon(noonInDays(-2)))
-        assertTrue(bounds.isToday(task(start = 2, startDate = noonInDays(1), dueDate = noonInDays(0), repeatTemplateId = "t")))
+        assertTrue(bounds.isToday(task(start = 2, dueDate = noonInDays(0), repeatTemplateId = "t")))
+        assertTrue(bounds.isToday(task(start = 2, startDate = noonInDays(-1), dueDate = noonInDays(-1), repeatTemplateId = "t")))
         assertFalse(bounds.isToday(task(start = 2, startDate = noonInDays(1), dueDate = noonInDays(1), repeatTemplateId = "t")))
+    }
+
+    @Test
+    fun `копия повтора, перенесённая за дедлайн, приходит в день старта`() {
+        // Выбранная дата старта сильнее дедлайна: дедлайн сегодня, перенесли на завтра — завтра и придёт
+        val moved = task(start = 2, startDate = noonInDays(1), dueDate = noonInDays(0), repeatTemplateId = "t")
+        assertFalse(bounds.isToday(moved))
+        assertTrue(bounds.isUpcoming(moved))
+        assertEquals(TaskSection.UPCOMING, bounds.sectionOf(moved))
     }
 
     @Test
@@ -167,10 +177,10 @@ class DayBoundsTest {
     fun `sectionOf учитывает даты старта и дедлайна`() {
         assertEquals(TaskSection.UPCOMING, bounds.sectionOf(task(start = 2, startDate = noonInDays(5))))
         assertEquals(TaskSection.TODAY, bounds.sectionOf(task(start = 2, startDate = noonInDays(0))))
-        // Дедлайн обычной задачи раздел не меняет; у копии повтора горящий — поднимает в «Сегодня»
+        // Дедлайн обычной задачи раздел не меняет; у копии повтора без будущей даты старта горящий — поднимает в «Сегодня»
         assertEquals(TaskSection.SOMEDAY, bounds.sectionOf(task(start = 3, dueDate = noonInDays(0))))
         assertEquals(TaskSection.UPCOMING, bounds.sectionOf(task(start = 2, startDate = noonInDays(5), dueDate = noonInDays(0))))
-        assertEquals(TaskSection.TODAY, bounds.sectionOf(task(start = 2, startDate = noonInDays(5), dueDate = noonInDays(0), repeatTemplateId = "t")))
+        assertEquals(TaskSection.TODAY, bounds.sectionOf(task(start = 3, dueDate = noonInDays(0), repeatTemplateId = "t")))
     }
 
     @Test

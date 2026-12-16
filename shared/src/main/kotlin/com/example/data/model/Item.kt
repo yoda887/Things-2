@@ -242,9 +242,12 @@ class DayBounds private constructor(
      */
     fun isDueSoon(dueDate: Long?): Boolean = dueDate != null && dueDate <= dueSoonCutoff
 
-    /** Дедлайн поднимает в «Сегодня» только копию повторяющейся задачи; у обычной задачи — нет. */
+    /**
+     * Дедлайн поднимает в «Сегодня» только копию повторяющейся задачи; у обычной задачи — нет. Копию, перенесённую
+     * на будущий день, не поднимает: выбранная дата старта сильнее дедлайна.
+     */
     private fun deadlinePullsToToday(item: Item): Boolean =
-        item.repeatTemplateId != null && isDueSoon(item.dueDate)
+        item.repeatTemplateId != null && isDueSoon(item.dueDate) && item.startDate.let { it == null || it <= endOfToday }
 
     /**
      * Задача относится к категории «Сегодня»: помещена туда вручную или с датой старта не позже конца
