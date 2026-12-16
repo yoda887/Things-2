@@ -4,6 +4,7 @@ import com.example.domain.lists.ProjectList
 import com.example.data.model.DayBounds
 import com.example.data.model.Item
 import com.example.data.model.ItemWithChecklist
+import com.example.data.model.RecurrenceRule
 import com.example.domain.lists.HeadingOrder
 
 /** Строки экрана проекта (правила — в ProjectList). Перенос между заголовками — в TaskDrops. */
@@ -22,10 +23,11 @@ object ProjectScreen {
         draggedItemKey: Any?,
         laterHidden: Boolean = false,
         bounds: DayBounds = DayBounds.now(),
-        filtered: Boolean = false
+        filtered: Boolean = false,
+        rules: Map<String, RecurrenceRule> = emptyMap()
     ): List<Any> = buildList {
-        val hasLater = tasks.any { ProjectList.isLater(it.item, bounds) }
-        val shown = if (laterHidden) tasks.filterNot { ProjectList.isLater(it.item, bounds) } else tasks
+        val hasLater = tasks.any { ProjectList.isLater(it.item, bounds, rules) }
+        val shown = if (laterHidden) tasks.filterNot { ProjectList.isLater(it.item, bounds, rules) } else tasks
         if (headings.isEmpty()) {
             addAll(shown)
         } else {
@@ -45,8 +47,11 @@ object ProjectScreen {
     }
 
     /** Сколько более поздних задач в проекте — для переключателя. */
-    fun laterCount(tasks: List<ItemWithChecklist>, bounds: DayBounds = DayBounds.now()): Int =
-        tasks.count { ProjectList.isLater(it.item, bounds) }
+    fun laterCount(
+        tasks: List<ItemWithChecklist>,
+        bounds: DayBounds = DayBounds.now(),
+        rules: Map<String, RecurrenceRule> = emptyMap()
+    ): Int = tasks.count { ProjectList.isLater(it.item, bounds, rules) }
 
     /** Пусто — ни задач, ни подзаголовков; в отфильтрованном списке подзаголовки без задач не видны */
     fun isEmpty(tasks: List<ItemWithChecklist>, headings: List<Item>, filtered: Boolean = false): Boolean =

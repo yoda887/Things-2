@@ -412,7 +412,7 @@ class ThingsViewModel @Inject constructor(
             // Задачи — в порядке экрана: перетаскивание работает по тому же списку, что виден.
             // Все экраны перечислены явно (без else): новый экран компилятор заставит указать и здесь
             val orderedTasks = when (screen) {
-                ActiveScreen.PROJECT_DETAIL -> ProjectList.order(listTasks, projectHeadings)
+                ActiveScreen.PROJECT_DETAIL -> ProjectList.order(listTasks, projectHeadings, bounds, repeatRules)
                 ActiveScreen.ANYTIME -> AnytimeList.order(listTasks, projectList, areaList)
                 ActiveScreen.SOMEDAY -> SomedayList.order(listTasks, projectList, areaList)
                 ActiveScreen.AREA_DETAIL -> AreaList.order(listTasks, area?.id, bounds, repeatRules)

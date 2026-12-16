@@ -290,7 +290,7 @@ fun rememberFlattenedList(
                 TagList.content(tag?.title, displayTasks, allTasks, projects, areas, pinnedPlaces, rules = repeatRules)
             )
             // Более поздние — в конце своих частей; переключатель тот же, что у области
-            ActiveScreen.PROJECT_DETAIL -> ProjectScreen.rows(displayTasks, headings, draggedItemKey, isLaterItemsHidden, filtered = tagFilter.isActive)
+            ActiveScreen.PROJECT_DETAIL -> ProjectScreen.rows(displayTasks, headings, draggedItemKey, isLaterItemsHidden, filtered = tagFilter.isActive, rules = repeatRules)
             // Задачи без места — все, вверху без заголовка; в разделе проекта или области — первые три и «Показати ще N»
             ActiveScreen.ANYTIME -> PlaceGroupRows.rows(AnytimeList.groups(displayTasks, projects, areas, pinnedPlaces)) { group ->
                 val key = TaskListKeys.LIST_TOGGLE_PREFIX + "more_" + (group.project?.id ?: group.area?.id ?: "none")

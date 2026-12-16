@@ -78,6 +78,26 @@ class SectionLimitsTest {
     }
 
     @Test
+    fun projectRepeatTemplate_laterByNextCopyDay() {
+        // Шаблон повтора без своей даты: поздний, если ближайшая копия не сегодня; копия — по своей дате старта
+        fun template(id: String) = ItemWithChecklist(Item(id = id, title = id, projectId = "p", type = Item.TYPE_TEMPLATE))
+        fun rule(id: String, next: Long) = com.example.data.model.RecurrenceRule(templateId = id, rrule = "", nextGenerationDate = next)
+        val tasks = listOf(
+            template("tplLater"),
+            t("a"),
+            template("tplToday"),
+            ItemWithChecklist(Item(id = "copy", title = "copy", projectId = "p", startDate = bounds.endOfToday + day,
+                dueDate = bounds.todayStart, repeatTemplateId = "tplToday"))
+        )
+        val rules = mapOf("tplLater" to rule("tplLater", bounds.endOfToday + 3 * day), "tplToday" to rule("tplToday", bounds.todayStart))
+        val ordered = ProjectList.order(tasks, emptyList(), bounds, rules)
+        assertEquals(listOf("a", "tplToday", "copy", "tplLater"), ordered.map { it.item.id })
+        val hiddenRows = ProjectScreen.rows(ordered, emptyList(), null, laterHidden = true, bounds = bounds, rules = rules)
+        assertEquals(listOf("a", "tplToday"), hiddenRows.filterIsInstance<ItemWithChecklist>().map { it.item.id })
+        assertEquals(2, ProjectScreen.laterCount(ordered, bounds, rules))
+    }
+
+    @Test
     fun projectWithoutLater_hasNoToggle() {
         val rows = ProjectScreen.rows(listOf(t("a"), t("b")), emptyList(), null, bounds = bounds)
         assertEquals(listOf("a", "b"), rows.filterIsInstance<ItemWithChecklist>().map { it.item.id })
