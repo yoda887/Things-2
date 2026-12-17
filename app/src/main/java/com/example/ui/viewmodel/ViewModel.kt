@@ -1169,6 +1169,13 @@ class ThingsViewModel @Inject constructor(
     }
 
     /** Новый проект без названия в области; [onCreated] — когда он уже в базе (его можно открыть) */
+    /** «Перетворити»: задача становится проектом, пункты чек-листа — его задачами; [onConverted] открывает проект */
+    fun convertTaskToProject(wrapper: ItemWithChecklist, onConverted: (Item) -> Unit) {
+        viewModelScope.launch {
+            taskUseCases.convertToProject(wrapper)?.let(onConverted)
+        }
+    }
+
     fun createProjectInArea(areaId: String, onCreated: (Item) -> Unit) {
         val project = NewProjects.create(areaId)
         viewModelScope.launch {

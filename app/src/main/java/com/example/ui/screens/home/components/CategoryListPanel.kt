@@ -2207,6 +2207,16 @@ fun ThingsCategoryListPanel(
             }
         },
         onRepeatClick = activeTask?.item?.takeIf { com.example.domain.repeat.RepeatSetup.canRepeat(it) }?.let { { showRepeatDialog = true } },
+        onConvertClick = activeTask?.item?.takeIf { com.example.domain.edits.TaskConversions.canConvert(it) }?.let { task ->
+            {
+                // Как у «Дублювати»: редактор сворачивается и сохраняет правки, превращается сохранённая задача
+                onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
+                coroutineScope.launch {
+                    kotlinx.coroutines.delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
+                    currentAllTasks.firstOrNull { it.item.id == task.id }?.let { onEvent(ThingsCategoryListEvent.ConvertTaskToProject(it)) }
+                }
+            }
+        },
         // Шаблон повторяющейся задачи — в меню только «Поделиться», как в Things
         onlyShare = activeTask?.item?.isRepeatTemplate == true,
         onShareClick = {

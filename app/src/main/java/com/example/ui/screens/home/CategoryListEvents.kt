@@ -111,6 +111,7 @@ fun handleCategoryListEvent(
         )
         is ThingsCategoryListEvent.DeleteTask -> viewModel.deleteTask(event.taskWrapper)
         is ThingsCategoryListEvent.DuplicateTask -> viewModel.duplicateTask(event.taskWrapper)
+        is ThingsCategoryListEvent.ConvertTaskToProject -> viewModel.convertTaskToProject(event.taskWrapper) { screen.openProject(it) }
         is ThingsCategoryListEvent.MoveTaskToNewProject ->
             viewModel.moveTasksToNewProject(listOf(event.taskWrapper), event.title)
         is ThingsCategoryListEvent.MoveTask -> viewModel.moveTask(

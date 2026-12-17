@@ -473,6 +473,7 @@ sealed interface ThingsCategoryListEvent {
     // Удаление, дублирование
     data class DeleteTask(val taskWrapper: ItemWithChecklist) : ThingsCategoryListEvent
     data class DuplicateTask(val taskWrapper: ItemWithChecklist) : ThingsCategoryListEvent
+    data class ConvertTaskToProject(val taskWrapper: ItemWithChecklist) : ThingsCategoryListEvent
     /** Отменить задачу или вернуть отменённую */
     data class ToggleTaskCancel(val taskId: String) : ThingsCategoryListEvent
     /** Действие с шаблоном повтора из его редактора */

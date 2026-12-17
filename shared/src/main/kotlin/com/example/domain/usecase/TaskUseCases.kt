@@ -16,5 +16,6 @@ class TaskUseCases @Inject constructor(
     val toggleTaskCancel: ToggleTaskCancelUseCase,
     val updateTask: UpdateTaskUseCase,
     val makeRepeating: MakeTaskRepeatingUseCase,
-    val repeatTemplate: RepeatTemplateUseCase
+    val repeatTemplate: RepeatTemplateUseCase,
+    val convertToProject: ConvertTaskToProjectUseCase
 )

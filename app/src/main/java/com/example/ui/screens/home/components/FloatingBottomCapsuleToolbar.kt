@@ -77,6 +77,8 @@ fun FloatingBottomCapsuleToolbar(
     onRepeatClick: (() -> Unit)? = null,
     // «Поделиться» — текст задачи в системное окно «Поделиться»
     onShareClick: () -> Unit = {},
+    // «Перетворити» в проект: null — пункта нет (повторяющуюся задачу не превращаем)
+    onConvertClick: (() -> Unit)? = null,
     // Шаблон повторяющейся задачи: в меню только «Поделиться», как в Things
     onlyShare: Boolean = false,
     modifier: Modifier = Modifier
@@ -186,7 +188,13 @@ fun FloatingBottomCapsuleToolbar(
                             onDuplicateClick()
                             expandedDotsMenu = false
                         })
-                        ThingsMenuItem(stringResource(R.string.ui_convert), Icons.Default.Transform, onClick = { expandedDotsMenu = false })
+                        if (onConvertClick != null) {
+                            ThingsMenuItem(stringResource(R.string.ui_convert), Icons.Default.Transform, onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                expandedDotsMenu = false
+                                onConvertClick()
+                            })
+                        }
                         com.example.ui.components.ThingsMenuDivider()
                         ThingsMenuItem(
                             stringResource(if (isCancelled) R.string.task_action_restore else R.string.task_action_cancel),
