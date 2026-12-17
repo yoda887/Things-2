@@ -1,6 +1,17 @@
 package com.example.ui.screens.home.inlineeditor.dialogs
 
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.example.ui.theme.ThingsMotion
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -69,7 +80,8 @@ private const val TAG_FILTER_ENTER_SCALE = 0.85f
  * Окно «Теги» фильтра списка, как «Filter by Tag» в Things: тёмная карточка с заголовком и ✕, теги этого списка
  * ([tags]) и «Без тегу». Нажатие отмечает или снимает тег — фильтр меняется сразу ([onFilterChange]), окно
  * остаётся открытым; «Без тегу» и теги взаимоисключающие ([TagFilter]). «Очистити» — только когда фильтр есть:
- * снимает его и закрывает окно.
+ * снимает его и закрывает окно. Поиск — как в окне тегов задачи: поле вытягивается тягой списка вниз
+ * ([rememberDialogSearchPull]), «Go» отмечает первый найденный тег.
  */
 @Composable
 fun TagFilterDialog(
@@ -95,7 +107,43 @@ fun TagFilterDialog(
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         onFilterChange(next)
     }
+    var query by remember { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val searchFocusRequester = remember { FocusRequester() }
+    var focusSearchAfterPull by remember { mutableStateOf(false) }
+    val searchPinned = searchFocused || query.isNotEmpty()
+    val searchPull = rememberDialogSearchPull(pinned = searchPinned, onArmedRelease = { focusSearchAfterPull = true })
+    LaunchedEffect(searchPinned, searchPull.fullPx) {
+        if (searchPinned && searchPull.fullPx > 0 && searchPull.pull.value < searchPull.fullPx) {
+            searchPull.pull.animateTo(searchPull.fullPx.toFloat(), searchPull.springBack)
+        }
+    }
+    val searchArmed = searchPull.armed
+    LaunchedEffect(searchArmed) {
+        if (searchArmed) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+    LaunchedEffect(focusSearchAfterPull) {
+        if (focusSearchAfterPull) {
+            focusSearchAfterPull = false
+            searchFocusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+    val searching = query.isNotBlank()
+    // Найденные — по названию без учёта регистра: сначала начинающиеся с запроса, как в окне тегов задачи
+    val shownTags = remember(query, tags) {
+        val q = query.trim()
+        if (q.isEmpty()) tags
+        else tags.filter { it.contains(q, ignoreCase = true) }.sortedBy { !it.startsWith(q, ignoreCase = true) }
+    }
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // «Назад» в поиске очищает запрос и снимает курсор, окно остаётся
+        BackHandler(enabled = searchPinned) {
+            query = ""
+            focusManager.clearFocus()
+        }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Card(
                 shape = ThingsTheme.shapes.dialogShape,
@@ -116,13 +164,39 @@ fun TagFilterDialog(
                 ) {
                     TagFilterHeader(onClose = onDismissRequest)
                     Spacer(modifier = Modifier.height(MaterialTheme.dimens.dialogTitleGap))
+                    MoveSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        onFocusChange = { searchFocused = it },
+                        active = searchFocused,
+                        armed = searchArmed,
+                        focusRequester = searchFocusRequester,
+                        onGo = { shownTags.firstOrNull()?.let { if (searching && !filter.has(it)) change(filter.toggle(it)) } },
+                        modifier = Modifier
+                            // Раскрывается место под поле, само поле проявляется со второй половины пути
+                            .clipToBounds()
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                if (searchPull.fullPx != placeable.height) searchPull.fullPx = placeable.height
+                                val shown = searchPull.pull.value.roundToInt().coerceIn(0, placeable.height)
+                                layout(placeable.width, shown) { placeable.place(0, 0) }
+                            }
+                            .graphicsLayer {
+                                val revealed = if (searchPull.fullPx > 0) searchPull.pull.value / searchPull.fullPx else 0f
+                                this.alpha = ((revealed - SEARCH_FADE_START) / (1f - SEARCH_FADE_START)).coerceIn(0f, 1f)
+                            }
+                            .padding(bottom = ThingsSpacing.S_PLUS)
+                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxSize()
+                            .nestedScroll(searchPull.connection)
+                            // Перетяжка за полной высотой поля — сам список ниже
+                            .graphicsLayer { translationY = searchPull.overPull },
                         verticalArrangement = Arrangement.spacedBy(ThingsSpacing.XS)
                     ) {
-                        items(tags, key = { it }) { title ->
+                        items(shownTags, key = { it }) { title ->
                             TagFilterRow(
                                 title = title,
                                 icon = AppIcons.Tag,
@@ -131,7 +205,7 @@ fun TagFilterDialog(
                                 onClick = { change(filter.toggle(title)) }
                             )
                         }
-                        item(key = "no_tag") {
+                        if (!searching) item(key = "no_tag") {
                             TagFilterRow(
                                 title = stringResource(R.string.tag_filter_no_tag),
                                 icon = AppIcons.Tag,
@@ -141,6 +215,24 @@ fun TagFilterDialog(
                                 onClick = { change(filter.toggleUntagged()) }
                             )
                         }
+                    }
+                    // Стрелка вниз — посередине промежутка между полем и уехавшим ниже списком; синеет вместе с полем
+                    val chevronColor by animateColorAsState(
+                        if (searchArmed) ThingsTheme.colors.accent else ThingsTheme.colors.overlayContentSecondary,
+                        tween(ThingsMotion.FAST), label = "tagFilterSearchChevron"
+                    )
+                    if (!searchPinned) {
+                        SearchPullChevron(
+                            color = chevronColor,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer {
+                                    val gap = searchPull.overPull
+                                    translationY = gap / 2f - size.height / 2f
+                                    this.alpha = (gap / searchPull.armPx).coerceIn(0f, 1f)
+                                }
+                        )
+                    }
                     }
                     if (filter.isActive) {
                         Spacer(modifier = Modifier.height(ThingsSpacing.M))

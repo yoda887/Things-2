@@ -72,7 +72,9 @@ class ThingsCategoryStateTest {
         expandedTaskId: String? = null,
         selectedTag: com.example.domain.tag.TagFilter = com.example.domain.tag.TagFilter.NONE,
         query: String = "",
-        headings: List<Item> = emptyList()
+        headings: List<Item> = emptyList(),
+        projects: List<Item> = emptyList(),
+        areas: List<Area> = emptyList()
     ): ThingsCategoryListState = ThingsViewModel.computeCategoryListState(
         screen = screen,
         project = project,
@@ -81,8 +83,8 @@ class ThingsCategoryStateTest {
         expandedTaskId = expandedTaskId,
         selectedTag = selectedTag,
         taskList = tasks,
-        projectList = emptyList(),
-        areaList = emptyList(),
+        projectList = projects,
+        areaList = areas,
         calEvents = emptyList(),
         savedTags = emptyList(),
         savedTagObjs = emptyList(),
@@ -101,6 +103,24 @@ class ThingsCategoryStateTest {
         )
         assertEquals(setOf("Home"), state(ActiveScreen.INBOX, tasks).allTags)
         assertEquals(setOf("Home", "Old"), state(ActiveScreen.INBOX, tasks, selectedTag = com.example.domain.tag.TagFilter(tags = listOf("Old"))).allTags)
+    }
+
+    @Test
+    fun `Фильтр тегов Today - тег области задачи в окне фильтра и отбирает её`() {
+        val area = Area(id = "a", title = "Работа", cachedTags = "Работа")
+        val project = Item(id = "p", type = Item.TYPE_PROJECT, title = "P", areaId = "a", start = Item.START_ANYTIME)
+        val tasks = listOf(
+            task("inProject", start = Item.START_TODAY, projectId = "p", tags = "Waiting"),
+            task("inArea", start = Item.START_TODAY, areaId = "a"),
+            task("home", start = Item.START_TODAY, tags = "Home")
+        )
+        val all = state(ActiveScreen.TODAY, tasks, projects = listOf(project), areas = listOf(area))
+        assertTrue("Работа" in all.allTags)
+        val filtered = state(
+            ActiveScreen.TODAY, tasks, projects = listOf(project), areas = listOf(area),
+            selectedTag = com.example.domain.tag.TagFilter(tags = listOf("Работа"))
+        )
+        assertEquals(setOf("inProject", "inArea"), ids(filtered).toSet())
     }
 
     @Test
