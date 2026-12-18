@@ -127,7 +127,12 @@ fun SearchQueryField(
                     .testTag("fullscreen_search_input")
             )
         }
-        if (query.isNotEmpty()) {
+        // Кнопка очистки проявляется и гаснет вместе с текстом в поле
+        androidx.compose.animation.AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()
+        ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

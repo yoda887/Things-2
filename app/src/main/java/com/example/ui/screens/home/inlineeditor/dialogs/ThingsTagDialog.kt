@@ -1477,7 +1477,12 @@ private fun TagNameField(
                 )
             }
         }
-        if (value.isNotEmpty()) {
+        // Кнопка очистки проявляется и гаснет вместе с текстом в поле
+        androidx.compose.animation.AnimatedVisibility(
+            visible = value.isNotEmpty(),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()
+        ) { Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(modifier = Modifier.width(ThingsSpacing.S))
             Box(
                 contentAlignment = Alignment.Center,
@@ -1494,6 +1499,6 @@ private fun TagNameField(
                     modifier = Modifier.size(MaterialTheme.dimens.clearBadgeIconSize)
                 )
             }
-        }
+        } }
     }
 }

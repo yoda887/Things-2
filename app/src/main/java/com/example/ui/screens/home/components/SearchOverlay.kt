@@ -682,7 +682,12 @@ fun ThingsSearchOverlay(
                             }
                             
                             // Кнопка очистки текста внутри инпута (iOS cut-out badge)
-                            if (searchQuery.isNotEmpty()) {
+                            // Кнопка очистки проявляется и гаснет вместе с текстом в поле
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = searchQuery.isNotEmpty(),
+                                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
+                                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()
+                            ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier

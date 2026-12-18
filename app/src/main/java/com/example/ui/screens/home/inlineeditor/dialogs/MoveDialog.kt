@@ -843,7 +843,12 @@ internal fun MoveSearchField(
             }
         }
         // Есть текст — справа кнопка очистки
-        if (query.isNotEmpty()) {
+        // Кнопка очистки проявляется и гаснет вместе с текстом в поле
+        androidx.compose.animation.AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()
+        ) { Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
             Icon(
                 imageVector = Icons.Default.Cancel,
@@ -856,7 +861,7 @@ internal fun MoveSearchField(
                         indication = null
                     ) { onQueryChange("") }
             )
-        }
+        } }
     }
 }
 

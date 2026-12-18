@@ -234,7 +234,12 @@ fun TagFilterDialog(
                         )
                     }
                     }
-                    if (filter.isActive) {
+                    // Отметил первый тег — «Очистити» выезжает снизу, снял последний — уезжает
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = filter.isActive,
+                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+                    ) { Column {
                         Spacer(modifier = Modifier.height(ThingsSpacing.M))
                         // Серая капсула, как «Clear» в Things: снять фильтр — не опасное действие
                         Box(
@@ -254,7 +259,7 @@ fun TagFilterDialog(
                                 style = ThingsTheme.type.dialogButton.copy(color = ThingsTheme.colors.overlayContent)
                             )
                         }
-                    }
+                    } }
                 }
             }
         }
