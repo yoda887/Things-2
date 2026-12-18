@@ -139,9 +139,21 @@ fun ProjectHeadingRow(
                 }
             }
 
-            if (isSelectionMode) {
+            // Кружок выбора вырастает, а «…» гаснет — как у строк задач и проектов в режиме выбора
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isSelectionMode,
+                enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn() +
+                    androidx.compose.animation.expandHorizontally(),
+                exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut() +
+                    androidx.compose.animation.shrinkHorizontally()
+            ) {
                 SelectionCircle(isSelected = isSelected, isDragSelecting = isDragSelecting, onToggle = onToggleSelect)
-            } else if (!muted) Box {
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isSelectionMode && !muted,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally()
+            ) { Box {
                 Icon(
                     imageVector = Icons.Default.MoreHoriz,
                     contentDescription = stringResource(R.string.cd_heading_options),
@@ -161,7 +173,7 @@ fun ProjectHeadingRow(
                     ThingsMenuItem(stringResource(R.string.ui_archive), Icons.Default.Archive, onClick = { showMenu = false; onArchive() })
                     ThingsMenuItem(stringResource(R.string.tag_dialog_delete), Icons.Default.Delete, destructive = true, onClick = { showMenu = false; onDelete() })
                 }
-            }
+            } }
         }
         Box(
             modifier = Modifier
