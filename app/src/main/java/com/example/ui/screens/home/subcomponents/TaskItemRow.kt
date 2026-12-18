@@ -470,14 +470,21 @@ fun TaskItemRow(
                                 Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
                             }
                             // Новое в «Сегодня» (пришло само: настал день, копия повтора) — жёлтая точка, до «OK» на плашке
-                            if (screen == ActiveScreen.TODAY && task.id in com.example.ui.components.LocalTodayNew.current.ids) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(TODAY_NEW_DOT_SIZE)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(ThingsTheme.colors.todayNew)
-                                )
-                                Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
+                            // После «OK» точка гаснет и название плавно сдвигается на её место — вместе с уходящей плашкой
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = screen == ActiveScreen.TODAY && task.id in com.example.ui.components.LocalTodayNew.current.ids,
+                                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
+                                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(TODAY_NEW_DOT_SIZE)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(ThingsTheme.colors.todayNew)
+                                    )
+                                    Spacer(modifier = Modifier.width(ThingsSpacing.XS_PLUS))
+                                }
                             }
                             Text(
                                 text = task.title,
