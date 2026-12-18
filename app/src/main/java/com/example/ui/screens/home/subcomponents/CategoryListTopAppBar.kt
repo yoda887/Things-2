@@ -1,5 +1,6 @@
 package com.example.ui.screens.home.subcomponents
 
+import androidx.compose.animation.togetherWith
 import com.example.ui.viewmodel.ActiveScreen
 import com.example.ui.theme.ThingsStroke
 import androidx.compose.material.icons.filled.RemoveDone
@@ -208,10 +209,21 @@ fun CategoryListTopAppBar(
             }
         },
         actions = {
-            if (isEditingTitle) {
+            // «Готово» при правке названия и «⋮» сменяют друг друга плавно; оба — у правого края, «⋮» не перескакивает
+            androidx.compose.animation.AnimatedContent(
+                targetState = isEditingTitle,
+                transitionSpec = {
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.example.ui.theme.ThingsMotion.BASE)) togetherWith
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.example.ui.theme.ThingsMotion.BASE)) using
+                        // Уходящая «Готово» гаснет целиком, а не срезается краем сжимающейся области
+                        androidx.compose.animation.SizeTransform(clip = false)
+                },
+                contentAlignment = Alignment.CenterEnd,
+                label = "topBarActions"
+            ) { editing ->
+            if (editing) {
                 TitleDoneButton(onClick = onDoneEditing)
-                return@CenterAlignedTopAppBar
-            }
+            } else {
             Box {
                 IconButton(
                     onClick = { isOptionsMenuExpanded = true }
@@ -281,6 +293,8 @@ fun CategoryListTopAppBar(
                         }
                     }
                 }
+            }
+            }
             }
         },
         windowInsets = WindowInsets(0, 0, 0, 0),
