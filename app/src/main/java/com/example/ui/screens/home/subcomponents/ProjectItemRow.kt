@@ -109,6 +109,11 @@ fun ProjectItemRow(
         targetValue = if (shouldDim) 0.3f else 1f,
         label = "dimAlpha_proj_${project.id}"
     )
+    // Фон строки (под ним прячутся действия свайпа) темнеет вместе с фоном списка, когда раскрыт редактор задачи
+    val rowBackground by androidx.compose.animation.animateColorAsState(
+        targetValue = if (shouldDim) ThingsTheme.colors.listDim else ThingsTheme.colors.background,
+        label = "rowBg_proj_${project.id}"
+    )
 
     val rowContent: @Composable (Modifier) -> Unit = { rowModifier ->
     Row(
@@ -310,7 +315,7 @@ fun ProjectItemRow(
                         // В режиме выбора свайп вправо «Когда» не вызывает — как у задач
                         swipeRightPlain = isSelectionMode
                     ) {
-                        rowContent(Modifier.background(ThingsTheme.colors.background))
+                        rowContent(Modifier.background(rowBackground))
                     }
                 }
             }
