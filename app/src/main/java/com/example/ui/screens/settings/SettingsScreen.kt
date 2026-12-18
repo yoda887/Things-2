@@ -267,9 +267,13 @@ private fun GoogleTasksSyncCard(
 
                     Spacer(modifier = Modifier.height(ThingsSpacing.M))
 
-                    if (syncError != null) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = syncError != null,
+                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+                    ) {
                         Text(
-                            stringResource(R.string.ui_sync_error, syncError.ifBlank { stringResource(R.string.sync_error_unknown) }),
+                            stringResource(R.string.ui_sync_error, syncError.orEmpty().ifBlank { stringResource(R.string.sync_error_unknown) }),
                             color = ThingsTheme.colors.danger,
                             style = ThingsTheme.type.caption,
                             modifier = Modifier.padding(bottom = ThingsSpacing.S)
@@ -285,10 +289,12 @@ private fun GoogleTasksSyncCard(
                         shape = ThingsTheme.shapes.chipShape,
                         enabled = !isSyncing
                     ) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(ThingsIconSize.S), color = ThingsTheme.colors.onAccent)
-                        } else {
-                            Text(stringResource(R.string.ui_sync_tasks_now), color = ThingsTheme.colors.onAccent, style = ThingsTheme.type.settingsAction)
+                        androidx.compose.animation.Crossfade(targetState = isSyncing, label = "syncBusy") { busy ->
+                            if (busy) {
+                                CircularProgressIndicator(modifier = Modifier.size(ThingsIconSize.S), color = ThingsTheme.colors.onAccent)
+                            } else {
+                                Text(stringResource(R.string.ui_sync_tasks_now), color = ThingsTheme.colors.onAccent, style = ThingsTheme.type.settingsAction)
+                            }
                         }
                     }
                 }

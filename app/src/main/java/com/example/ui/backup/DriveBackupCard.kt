@@ -167,7 +167,12 @@ fun DriveBackupCard(
                         Text(stringResource(R.string.backup_disconnect), style = ThingsTheme.type.bodyMedium.copy(color = textSecondaryColor))
                     }
                 }
-                if (chooseRestore) {
+                // Список копий раскрывается под кнопкой, а не выскакивает
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = chooseRestore,
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+                ) { Column {
                     Text(stringResource(R.string.backup_choose), style = ThingsTheme.type.caption.copy(color = textSecondaryColor))
                     state.backups.forEach { backup ->
                         TextButton(
@@ -181,7 +186,7 @@ fun DriveBackupCard(
                             Text(formatBackupTime(backup.at), style = ThingsTheme.type.bodyMedium)
                         }
                     }
-                }
+                } }
 
                 // Синхронизация между устройствами — через ту же скрытую папку Drive
                 Spacer(modifier = Modifier.height(ThingsSpacing.M))
@@ -257,10 +262,13 @@ private fun ActionButton(label: String, busy: Boolean, onClick: () -> Unit) {
         shape = ThingsTheme.shapes.chipShape,
         enabled = !busy
     ) {
-        if (busy) {
-            CircularProgressIndicator(modifier = Modifier.size(ThingsIconSize.S), color = ThingsTheme.colors.onAccent)
-        } else {
-            Text(label, color = ThingsTheme.colors.onAccent, style = ThingsTheme.type.settingsAction)
+        // Надпись и кружок загрузки сменяют друг друга плавно
+        androidx.compose.animation.Crossfade(targetState = busy, label = "backupBusy") { isBusy ->
+            if (isBusy) {
+                CircularProgressIndicator(modifier = Modifier.size(ThingsIconSize.S), color = ThingsTheme.colors.onAccent)
+            } else {
+                Text(label, color = ThingsTheme.colors.onAccent, style = ThingsTheme.type.settingsAction)
+            }
         }
     }
 }
