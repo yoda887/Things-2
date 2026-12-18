@@ -1,5 +1,8 @@
 package com.example.ui.screens.home.inlineeditor.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -14,6 +17,7 @@ import androidx.compose.ui.unit.Dp
  * [stackGap], тот же промежуток, что между свойствами одно над другим. Остальные свойства — строками
  * выше, во всю ширину. Промежутки между строками задают сами строки [content] (Spacer) — последним ребёнком
  * [content] должна быть строка свойства, не промежуток.
+ * Появилось или ушло свойство — высота блока меняется плавно, строка выезжает, а не выскакивает.
  */
 @Composable
 fun EditorAttributesRow(
@@ -23,7 +27,10 @@ fun EditorAttributesRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Layout(contents = listOf(content, icons), modifier = modifier) { (rows, iconParts), constraints ->
+    Layout(
+        contents = listOf(content, icons),
+        modifier = modifier.animateContentSize(tween(com.example.ui.theme.ThingsMotion.BASE, easing = FastOutSlowInEasing))
+    ) { (rows, iconParts), constraints ->
         val width = constraints.maxWidth
         val loose = Constraints(maxWidth = width)
         val iconPlaceables = iconParts.map { it.measure(loose) }
