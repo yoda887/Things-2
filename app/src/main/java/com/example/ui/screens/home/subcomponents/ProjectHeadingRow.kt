@@ -139,20 +139,25 @@ fun ProjectHeadingRow(
                 }
             }
 
-            // Кружок выбора вырастает, а «…» гаснет — как у строк задач и проектов в режиме выбора
+            // Кружок выбора вырастает на месте «…», а «…» сжимается и гаснет — оба у правого края, один поверх другого
+            Box(contentAlignment = Alignment.CenterEnd) {
             androidx.compose.animation.AnimatedVisibility(
                 visible = isSelectionMode,
-                enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn() +
-                    androidx.compose.animation.expandHorizontally(),
-                exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut() +
-                    androidx.compose.animation.shrinkHorizontally()
+                // Пружина — как у кружка выбора строки задачи (TaskItemRow)
+                enter = androidx.compose.animation.scaleIn(
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                    )
+                ) + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
             ) {
                 SelectionCircle(isSelected = isSelected, isDragSelecting = isDragSelecting, onToggle = onToggleSelect)
             }
             androidx.compose.animation.AnimatedVisibility(
                 visible = !isSelectionMode && !muted,
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
-                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally()
+                enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
             ) { Box {
                 Icon(
                     imageVector = Icons.Default.MoreHoriz,
@@ -174,6 +179,7 @@ fun ProjectHeadingRow(
                     ThingsMenuItem(stringResource(R.string.tag_dialog_delete), Icons.Default.Delete, destructive = true, onClick = { showMenu = false; onDelete() })
                 }
             } }
+            }
         }
         Box(
             modifier = Modifier
