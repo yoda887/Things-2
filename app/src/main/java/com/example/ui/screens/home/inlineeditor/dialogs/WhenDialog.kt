@@ -247,6 +247,13 @@ fun ThingsWhenDialog(
             }
         }
     }
+    // Выбор закрывает окно через CHOICE_CLOSE_DELAY_MS — до тех пор строки окна прежние: иначе появившаяся или
+    // ушедшая «Очистить» и строка напоминания дёргают высоту уже закрывающегося окна. Меняется только отметка дня
+    val shown = remember { ChoiceSnapshot() }
+    if (!choiceClosing) {
+        shown.reminderTime = reminderTime
+        shown.hasTimeAssignment = startDate != null || (section != TaskSection.ANYTIME && section != TaskSection.INBOX)
+    }
 
     // Открытие из строки: диалог начинается уменьшенной копией на месте строки и вырастает, доезжая
     // до центра экрана. Без точки старта — прежнее появление по центру.
@@ -834,7 +841,7 @@ fun ThingsWhenDialog(
                 // 4. Напоминание, как в Things: «+ Добавить напоминание» сразу ставит его на время по умолчанию;
                 // поставленное — строка «Напоминание» со временем и крестиком, нажатие открывает барабан
                 if (onReminderTimeChange != null) {
-                    val reminderSet = reminderTime != null
+                    val reminderSet = shown.reminderTime != null
                     // Разделитель занимает место сразу (промежуток перед «Очистить» уменьшается на столько же —
                     // кнопка не сдвигается), а проявляется плавно
                     val dividerAlpha by animateFloatAsState(
@@ -868,7 +875,7 @@ fun ThingsWhenDialog(
                     ) {
                         // «+ Добавить напоминание» плавно сменяется строкой «Напоминание» со временем, как в Things
                         androidx.compose.animation.AnimatedContent(
-                            targetState = reminderTime,
+                            targetState = shown.reminderTime,
                             transitionSpec = { fadeIn(tween(ThingsMotion.QUICK)) togetherWith fadeOut(tween(ThingsMotion.QUICK)) },
                             contentKey = { it != null },
                             label = "reminderRow"
@@ -916,7 +923,7 @@ fun ThingsWhenDialog(
                 // Кнопка "Clear" для сброса даты в "Anytime" (форма полной пилюли, малиново-красный цвет)
                 // Есть что очищать: дата или раздел, который задаёт это окно (Сегодня, вечер, Планы, Когда-нибудь).
                 // «Входящие» и «В любое время» — без «Очистить»: у новой задачи во «Входящих» срока нет, как в Things
-                val hasTimeAssignment = startDate != null || (section != TaskSection.ANYTIME && section != TaskSection.INBOX)
+                val hasTimeAssignment = shown.hasTimeAssignment
                 androidx.compose.animation.AnimatedVisibility(
                     visible = hasTimeAssignment,
                     enter = fadeIn(tween(ThingsMotion.QUICK)),
@@ -927,7 +934,7 @@ fun ThingsWhenDialog(
                     // меньше, чтобы «Очистить» осталась на месте, когда «+ Добавить напоминание» сменяется строкой
                     Spacer(
                         modifier = Modifier.height(
-                            if (reminderTime != null && onReminderTimeChange != null) {
+                            if (shown.reminderTime != null && onReminderTimeChange != null) {
                                 GAP_BEFORE_CLEAR - REMINDER_DIVIDER_PADDING * 2 - ThingsStroke.THIN
                             } else {
                                 GAP_BEFORE_CLEAR
@@ -1186,6 +1193,9 @@ fun ThingsDeadlineDialog(
             }
         }
     }
+    // Как у «Когда?»: после выбора «Очистити» не появляется и не пропадает в закрывающемся окне
+    val shown = remember { ChoiceSnapshot() }
+    if (!choiceClosing) shown.hasDeadline = dueDate != null
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1273,7 +1283,7 @@ fun ThingsDeadlineDialog(
                             closeAfterChoice()
                         }
                         // «Очистити» — только когда срок уже стоит
-                        if (dueDate != null) {
+                        if (shown.hasDeadline) {
                             Spacer(modifier = Modifier.height(DEADLINE_GAP_BEFORE_CLEAR))
                             Button(
                                 onClick = {
@@ -1306,4 +1316,11 @@ fun ThingsDeadlineDialog(
 fun Modifier.dialogGrowOrigin(onOrigin: (Offset) -> Unit): Modifier = onGloballyPositioned { coordinates ->
     val root = coordinates.findRootCoordinates()
     onOrigin(coordinates.boundsInRoot().center - Offset(root.size.width / 2f, root.size.height / 2f))
+}
+
+/** Вид окна выбора на момент нажатия: обычные поля, не состояние — чтение не вызывает перекомпоновку. */
+private class ChoiceSnapshot {
+    var reminderTime: Int? = null
+    var hasTimeAssignment = false
+    var hasDeadline = false
 }
