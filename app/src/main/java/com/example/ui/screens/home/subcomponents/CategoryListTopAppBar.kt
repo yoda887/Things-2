@@ -209,13 +209,18 @@ fun CategoryListTopAppBar(
             }
         },
         actions = {
-            // «Готово» при правке названия и «⋮» сменяют друг друга плавно; оба — у правого края, «⋮» не перескакивает
+            // Правка названия: «Готово» въезжает сверху, «⋮» сжимается и гаснет; конец правки — наоборот.
+            // Оба у правого края, уходящая кнопка не срезается краем сжимающейся области
             androidx.compose.animation.AnimatedContent(
                 targetState = isEditingTitle,
                 transitionSpec = {
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.example.ui.theme.ThingsMotion.BASE)) togetherWith
-                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.example.ui.theme.ThingsMotion.BASE)) using
-                        // Уходящая «Готово» гаснет целиком, а не срезается краем сжимающейся области
+                    val motion = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(com.example.ui.theme.ThingsMotion.MEDIUM, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                    val fade = androidx.compose.animation.core.tween<Float>(com.example.ui.theme.ThingsMotion.BASE)
+                    val done = androidx.compose.animation.slideInVertically(motion) { -it } + androidx.compose.animation.fadeIn(fade)
+                    val doneOut = androidx.compose.animation.slideOutVertically(motion) { -it } + androidx.compose.animation.fadeOut(fade)
+                    val dots = androidx.compose.animation.scaleIn(fade) + androidx.compose.animation.fadeIn(fade)
+                    val dotsOut = androidx.compose.animation.scaleOut(fade) + androidx.compose.animation.fadeOut(fade)
+                    (if (targetState) done togetherWith dotsOut else dots togetherWith doneOut) using
                         androidx.compose.animation.SizeTransform(clip = false)
                 },
                 contentAlignment = Alignment.CenterEnd,
