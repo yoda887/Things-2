@@ -1,5 +1,6 @@
 package com.example.ui.screens.home.components
 
+import com.example.ui.theme.listItemMotion
 import com.example.ui.components.fabdrag.actionAt
 import androidx.compose.material.icons.automirrored.filled.ShortText
 import androidx.compose.ui.layout.findRootCoordinates
@@ -1025,6 +1026,8 @@ fun ThingsCategoryListPanel(
         isTransitionActive = false
     }
 
+    // Строки ушли из списка (выполнены, удалены, сменили дату) — соседи поднимаются мягче, чем при переезде
+    val listLeaving = com.example.ui.theme.rememberListLeaving(flattened.mapNotNull { listItemKey(it) })
     // Во время перетаскивания соседи должны успевать встать на место раньше, чем закончится
     // приземление карточки (200 мс): мягкая пружина доезжает около 370 мс, и после резкого
     // отпускания был виден хвост чужой анимации — соседняя строка доползала уже после посадки
@@ -1032,14 +1035,8 @@ fun ThingsCategoryListPanel(
         isTransitionActive -> null
         // Промежуток от нажатия на «+» растёт, продолжая прокрутку: строки под ним идут ровно за его высотой
         fabTapGap -> null
-        dragDropState.draggedItemKey != null -> spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        )
-        else -> spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        )
+        dragDropState.draggedItemKey != null -> com.example.ui.theme.ThingsListMotion.dragPlacement
+        else -> com.example.ui.theme.ThingsListMotion.shift(listLeaving)
     }
 
     val coroutineScope = rememberCoroutineScope()
@@ -1473,12 +1470,10 @@ fun ThingsCategoryListPanel(
                                 modifier = (if (screen == ActiveScreen.INBOX) Modifier.graphicsLayer { alpha = ghostAlpha.value } else Modifier).then(if (dragDropState.draggedItemKey == item.item.id) {
                                     Modifier
                                 } else {
-                                    Modifier.animateItem(
+                                    listItemMotion(
                                         // Новая задача после сброса «+» раскрывается из центра сама (AnimatedTaskItem)
-                                        fadeInSpec = if (fabDrag?.freshTaskId == item.item.id) null
-                                        else androidx.compose.animation.core.tween(ThingsMotion.STANDARD),
-                                        fadeOutSpec = androidx.compose.animation.core.tween(ThingsMotion.STANDARD),
-                                        placementSpec = placementSpec
+                                        placement = placementSpec,
+                                        fadeIn = if (fabDrag?.freshTaskId == item.item.id) null else com.example.ui.theme.ThingsListMotion.fadeIn
                                     )
                                 })
                             )
@@ -1589,7 +1584,7 @@ fun ThingsCategoryListPanel(
                                             }
                                             .then(if (stacked) Modifier else Modifier.background(ThingsTheme.colors.background))
                                     } else {
-                                        Modifier.animateItem(placementSpec = placementSpec)
+                                        listItemMotion(placementSpec)
                                     }.then(
                                         if (upcomingDrag != null && task.type == Item.TYPE_PROJECT) {
                                             Modifier.upcomingProjectDrag(dragDropState, task.id, upcomingDrag) { saved ->
@@ -1608,7 +1603,7 @@ fun ThingsCategoryListPanel(
                             InboxMovedBanner(
                                 count = item.count,
                                 onOk = { onEvent(ThingsCategoryListEvent.DismissInboxMoved) },
-                                modifier = Modifier.animateItem(placementSpec = placementSpec)
+                                modifier = listItemMotion(placementSpec)
                             )
                         }
                         is TodayNewBannerItem -> {
@@ -1619,7 +1614,7 @@ fun ThingsCategoryListPanel(
                                 background = ThingsTheme.colors.todayNewBanner,
                                 buttonBackground = ThingsTheme.colors.todayNewButton,
                                 onOk = todayNew.onDismiss,
-                                modifier = Modifier.animateItem(placementSpec = placementSpec)
+                                modifier = listItemMotion(placementSpec)
                             )
                         }
                         is UpcomingHeaderItem -> {
@@ -1638,9 +1633,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .animateItem(
-                                        placementSpec = placementSpec
-                                    )
+                                    .then(listItemMotion(placementSpec))
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1659,7 +1652,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .animateItem(placementSpec = placementSpec)
+                                    .then(listItemMotion(placementSpec))
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1677,9 +1670,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .animateItem(
-                                        placementSpec = placementSpec
-                                    )
+                                    .then(listItemMotion(placementSpec))
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1699,7 +1690,7 @@ fun ThingsCategoryListPanel(
                                         }
                                     }
                                 },
-                                modifier = Modifier.animateItem(placementSpec = placementSpec)
+                                modifier = listItemMotion(placementSpec)
                             )
                         }
                         is LogbookHeaderItem -> {
@@ -1709,7 +1700,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .animateItem(placementSpec = placementSpec)
+                                    .then(listItemMotion(placementSpec))
                             )
                         }
                         is SearchSectionHeaderItem -> {
@@ -1731,7 +1722,7 @@ fun ThingsCategoryListPanel(
                                 showChevron = header.project != null || header.area != null,
                                 strong = header.kind == SearchSectionKind.AREA,
                                 modifier = Modifier
-                                    .animateItem(placementSpec = placementSpec)
+                                    .then(listItemMotion(placementSpec))
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1741,7 +1732,7 @@ fun ThingsCategoryListPanel(
                                 extraPx = { gapExtra.value },
                                 growsFromZero = fabTapGap,
                                 // Строка новой задачи встаёт на это место сразу — промежуток не растворяется
-                                modifier = Modifier.animateItem(placementSpec = placementSpec, fadeOutSpec = null)
+                                modifier = listItemMotion(placementSpec, fadeOut = null)
                             )
                         }
                         is ProjectHeadingItem -> {
@@ -1760,7 +1751,7 @@ fun ThingsCategoryListPanel(
                             Box(
                                 modifier = Modifier
                                     .zIndex(if (isLifted) 1f else 0f)
-                                    .then(if (!isLifted) Modifier.animateItem(placementSpec = placementSpec) else Modifier)
+                                    .then(if (!isLifted) listItemMotion(placementSpec) else Modifier)
                                     .padding(top = HEADING_TOP_SPACING, bottom = ThingsSpacing.XS)
                             ) {
                                 if (isDragged && dragDropState.isInteracting) {
@@ -1872,7 +1863,7 @@ fun ThingsCategoryListPanel(
                                 },
                                 textPrimaryColor = textPrimaryColor,
                                 onClick = { onEvent(ThingsCategoryListEvent.ClickArea(item.area)) },
-                                modifier = Modifier.animateItem(placementSpec = placementSpec)
+                                modifier = listItemMotion(placementSpec)
                             )
                         }
                         is SearchHeadingItem -> {
@@ -1883,7 +1874,7 @@ fun ThingsCategoryListPanel(
                                 textPrimaryColor = textPrimaryColor,
                                 subtitle = item.projectTitle,
                                 onClick = { onEvent(ThingsCategoryListEvent.OpenHeading(item.heading)) },
-                                modifier = Modifier.animateItem(placementSpec = placementSpec)
+                                modifier = listItemMotion(placementSpec)
                             )
                         }
                         is SearchTagItem -> {
@@ -1899,7 +1890,7 @@ fun ThingsCategoryListPanel(
                                 },
                                 textPrimaryColor = textPrimaryColor,
                                 onClick = { onEvent(ThingsCategoryListEvent.ClickTag(item.tag)) },
-                                modifier = Modifier.animateItem(placementSpec = placementSpec)
+                                modifier = listItemMotion(placementSpec)
                             )
                         }
                         is UpcomingEventItem -> {
@@ -1914,9 +1905,7 @@ fun ThingsCategoryListPanel(
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
                                     .padding(bottom = bottomSpacing)
-                                    .animateItem(
-                                        placementSpec = placementSpec
-                                    )
+                                    .then(listItemMotion(placementSpec))
                                     .graphicsLayer { alpha = dimAlpha }
                             ) {
                                 UpcomingCalendarEventRow(
@@ -1933,7 +1922,7 @@ fun ThingsCategoryListPanel(
                                 Spacer(
                                     modifier = Modifier
                                         .height(EVENING_HEADER_GAP)
-                                        .animateItem(placementSpec = placementSpec)
+                                        .then(listItemMotion(placementSpec))
                                 )
                             } else {
                                 val shouldDim = inlineExpandedTaskId != null
@@ -1953,11 +1942,11 @@ fun ThingsCategoryListPanel(
                                     laterCount = areaLaterCount,
                                     onLaterToggleClick = { isLaterItemsHidden = !isLaterItemsHidden },
                                     modifier = if (isAreaHeader) {
-                                        Modifier.animateItem(placementSpec = placementSpec)
+                                        listItemMotion(placementSpec)
                                     } else {
                                         Modifier
                                             .padding(horizontal = ThingsSpacing.S)
-                                            .animateItem(placementSpec = placementSpec)
+                                            .then(listItemMotion(placementSpec))
                                     }
                                 )
                             }

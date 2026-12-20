@@ -1,0 +1,98 @@
+package com.example.ui.theme
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+
+/**
+ * Движение строк во всех списках (задачи, проекты, подзаголовки, области, заголовки, поиск) — одно на всё
+ * приложение, чтобы строки разных видов уходили, появлялись и подтягивались одинаково.
+ */
+object ThingsListMotion {
+    /**
+     * Кривая сдвига строк — резкий старт, как в Things 3: по эталону ~85 % пути за первые 100 мс, остаток
+     * дотягивается к 300 мс. С медленным стартом (FastOutSlowIn — 46 % к 100 мс) переехавшая строка заметно
+     * ползла через весь список
+     */
+    val shiftEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+    /** Строки переезжают и раздвигаются (перенос, смена раздела, появление) — быстро, как в Things */
+    val placement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = shiftEasing)
+
+    /**
+     * Строка ушла из списка (выполнение, удаление, смена даты, перенос в другой список) — соседи поднимаются
+     * мягче, чем при переезде: с резким стартом они за 100 мс закрывали гаснущую строку, и она будто пропадала
+     */
+    val leaveEasing: Easing = FastOutSlowInEasing
+
+    /** Сдвиг соседей ушедшей строки — см. [leaveEasing] */
+    val leavePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
+
+    /** Сдвиг строк: [leavePlacement], если за это изменение из списка ушли строки, иначе [placement] */
+    fun shift(leaving: Boolean): FiniteAnimationSpec<IntOffset> = if (leaving) leavePlacement else placement
+
+    /**
+     * Соседи, пока строку тянут пальцем: жёсткая пружина без отскока. Строку могут повести обратно, и сосед
+     * развернётся посреди пути — пружина сохраняет скорость, а tween начал бы заново с нуля (виден рывок)
+     */
+    val dragPlacement: FiniteAnimationSpec<IntOffset> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMedium,
+        visibilityThreshold = IntOffset.VisibilityThreshold
+    )
+
+    /** Строка проявляется — за то же время, что соседи раздвигаются */
+    val fadeIn: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD)
+
+    /** Строка уходит из списка — гаснет заметно, не пропадает: 150 мс на телефоне читались как исчезновение */
+    val fadeOut: FiniteAnimationSpec<Float> = tween(ThingsMotion.MEDIUM)
+
+
+
+    /** Через сколько мс после начала сдвига с кривой [easing] строки проходят долю [fraction] пути */
+    internal fun shiftTimeAt(fraction: Float, easing: Easing = shiftEasing): Int {
+        if (fraction <= 0f) return 0
+        if (fraction >= 1f) return ThingsMotion.STANDARD
+        var low = 0f
+        var high = 1f
+        repeat(SHIFT_TIME_SEARCH_STEPS) {
+            val mid = (low + high) / 2f
+            if (easing.transform(mid) < fraction) low = mid else high = mid
+        }
+        return (high * ThingsMotion.STANDARD).roundToInt()
+    }
+}
+
+// Деление пополам: 20 шагов — точность заведомо меньше миллисекунды на 300 мс
+private const val SHIFT_TIME_SEARCH_STEPS = 20
+
+/** [LazyItemScope.animateItem] с движением [ThingsListMotion]; null — без этой части анимации */
+fun LazyItemScope.listItemMotion(
+    placement: FiniteAnimationSpec<IntOffset>? = ThingsListMotion.placement,
+    fadeIn: FiniteAnimationSpec<Float>? = ThingsListMotion.fadeIn,
+    fadeOut: FiniteAnimationSpec<Float>? = ThingsListMotion.fadeOut
+): Modifier = Modifier.animateItem(fadeInSpec = fadeIn, placementSpec = placement, fadeOutSpec = fadeOut)
+
+/**
+ * Ушли ли из списка строки с прошлого изменения [keys]: по этому выбирается [ThingsListMotion.shift]. Анимация
+ * берёт кривую в кадре, где начался сдвиг, поэтому значения на одно изменение хватает
+ */
+@androidx.compose.runtime.Composable
+fun rememberListLeaving(keys: Collection<Any>): Boolean {
+    val previous = androidx.compose.runtime.remember { arrayOf<Set<Any>>(emptySet()) }
+    val current = keys.toSet()
+    // Каждый раз заново: следующая перекомпозиция без ушедших строк (перестановка) снова даёт быстрый сдвиг
+    val leaving = previous[0].any { it !in current }
+    androidx.compose.runtime.SideEffect { previous[0] = current }
+    return leaving
+}

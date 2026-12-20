@@ -1,5 +1,7 @@
 package com.example.ui.screens.home.components
 
+import com.example.ui.theme.ThingsListMotion
+import com.example.ui.theme.listItemMotion
 import com.example.ui.components.fabdrag.actionAt
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -711,6 +713,8 @@ fun ThingsHomePanel(
             bringIntoView(imeBottom)
         }
 
+        // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются мягче, чем при переезде
+        val listLeaving = com.example.ui.theme.rememberListLeaving(displayedTree.map { it.key })
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -822,7 +826,7 @@ fun ThingsHomePanel(
                 is HomeTreeItem.FabGap -> {
                     Box(
                         modifier = Modifier
-                            .animateItem()
+                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(listLeaving)))
                             .fillMaxWidth()
                             .height(MaterialTheme.dimens.homeRowHeight)
                             .padding(vertical = ThingsSpacing.XS)
@@ -833,7 +837,7 @@ fun ThingsHomePanel(
                     // «N пізніших проєктів» — значок «Усі проєкти» (стопка проектов) серым; нажатие — «Пізніші проєкти»
                     Row(
                         modifier = Modifier
-                            .animateItem()
+                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(listLeaving)))
                             .fillMaxWidth()
                             .height(MaterialTheme.dimens.homeRowHeight)
                             .clip(ThingsTheme.shapes.chipShape)
@@ -864,6 +868,7 @@ fun ThingsHomePanel(
                 is HomeTreeItem.ProjectItem -> {
                     ProjectItemRow(
                         project = treeItem.project,
+                        placement = ThingsListMotion.shift(listLeaving),
                         allTasks = allTasks,
                         isEditing = treeItem.project.id == editingProjectId,
                         dragDropState = dragDropState,
@@ -920,11 +925,7 @@ fun ThingsHomePanel(
 
                     Column(
                         modifier = (if (!isAreaDragging && areaDragElev == ThingsElevation.NONE) {
-                            Modifier.animateItem(
-                                // Новая область проявляется, соседние строки расступаются
-                                fadeInSpec = tween(durationMillis = ThingsMotion.MEDIUM, easing = FastOutSlowInEasing),
-                                placementSpec = tween(durationMillis = ThingsMotion.BASE, easing = FastOutSlowInEasing)
-                            )
+                            listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(listLeaving))
                         } else {
                             Modifier
                         })
@@ -1343,7 +1344,10 @@ private fun LazyItemScope.ProjectItemRow(
     isSelected: Boolean,
     onSwipeRight: (Item, Offset?) -> Unit,
     onSwipeLeft: (Item) -> Unit,
-    onToggleSelect: (Item) -> Unit
+    onToggleSelect: (Item) -> Unit,
+    placement: androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> = ThingsListMotion.placement,
+    fadeIn: androidx.compose.animation.core.FiniteAnimationSpec<Float> = ThingsListMotion.fadeIn,
+    fadeOut: androidx.compose.animation.core.FiniteAnimationSpec<Float> = ThingsListMotion.fadeOut
 ) {
     // Смещение центра строки от центра экрана: из него диалог «Когда» вырастает, как у задач
     var rowCenter by remember { mutableStateOf<Offset?>(null) }
@@ -1374,10 +1378,10 @@ private fun LazyItemScope.ProjectItemRow(
             .zIndex(zIndexVal)
             .then(
                 if (!isDragging && dragElev == ThingsElevation.NONE) {
-                    Modifier.animateItem(
-                        // Новый проект проявляется, соседние строки расступаются
-                        fadeInSpec = tween(durationMillis = ThingsMotion.MEDIUM, easing = FastOutSlowInEasing),
-                        placementSpec = tween(durationMillis = ThingsMotion.BASE, easing = FastOutSlowInEasing)
+                    listItemMotion(
+                        if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else placement,
+                        fadeIn = fadeIn,
+                        fadeOut = fadeOut
                     )
                 } else {
                     Modifier
