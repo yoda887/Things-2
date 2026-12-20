@@ -17,4 +17,16 @@ class ListMotionTest {
         // Соседи ушедшей строки — мягче: к 100 мс не закрывают её место
         assertTrue(ThingsListMotion.shiftTimeAt(0.85f, ThingsListMotion.leaveEasing) > 100)
     }
+
+    @Test
+    fun listChangeTellsMoveFromLeaveAndInsert() {
+        // Задача переехала в «Вечер», заодно появился заголовок раздела — переезд
+        assertEquals(ListChange.MOVED, listChange(listOf("a", "b", "c"), listOf("b", "c", "evening", "a")))
+        // Задача ушла (выполнена, другой день) — уход
+        assertEquals(ListChange.LEFT, listChange(listOf("a", "b", "c"), listOf("a", "c")))
+        // Новая задача и ничего не изменилось — остальное
+        assertEquals(ListChange.OTHER, listChange(listOf("a", "b"), listOf("a", "new", "b")))
+        assertEquals(ListChange.OTHER, listChange(listOf("a", "b"), listOf("a", "b")))
+        assertEquals(ListChange.OTHER, listChange(emptyList(), listOf("a")))
+    }
 }

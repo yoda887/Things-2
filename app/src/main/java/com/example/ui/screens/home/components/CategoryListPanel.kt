@@ -1016,8 +1016,8 @@ fun ThingsCategoryListPanel(
         isTransitionActive = false
     }
 
-    // Строки ушли из списка (выполнены, удалены, сменили дату) — соседи поднимаются мягче, чем при переезде
-    val listLeaving = com.example.ui.theme.rememberListLeaving(flattened.mapNotNull { listItemKey(it) })
+    // Задача переехала внутри списка — быстрый сдвиг, ушла из списка — соседи поднимаются мягко, остальное — пружина
+    val listChange = com.example.ui.theme.rememberListChange(flattened.mapNotNull { listItemKey(it) })
     // Во время перетаскивания соседи должны успевать встать на место раньше, чем закончится
     // приземление карточки (200 мс): мягкая пружина доезжает около 370 мс, и после резкого
     // отпускания был виден хвост чужой анимации — соседняя строка доползала уже после посадки
@@ -1029,7 +1029,7 @@ fun ThingsCategoryListPanel(
         // Промежуток от нажатия на «+» растёт, продолжая прокрутку: строки под ним идут ровно за его высотой
         fabTapGap -> null
         dragDropState.draggedItemKey != null -> com.example.ui.theme.ThingsListMotion.dragPlacement
-        else -> com.example.ui.theme.ThingsListMotion.shift(listLeaving)
+        else -> com.example.ui.theme.ThingsListMotion.shift(listChange)
     }
 
     val coroutineScope = rememberCoroutineScope()

@@ -115,6 +115,8 @@ private val HOME_FAB_SIZE = 56.dp
 private val HOME_FAB_EDGE_MARGIN = 16.dp
 /** Сколько держать каскад области: дольше сдвига строк, чтобы последний проект успел погаснуть (проявиться) */
 private const val CASCADE_AREA_HOLD_MS = 600L
+// Сдвиг проектов и областей на главном экране, кроме ухода строк
+private val HOME_ROW_PLACEMENT = tween<androidx.compose.ui.unit.IntOffset>(durationMillis = ThingsMotion.BASE, easing = FastOutSlowInEasing)
 private const val HOME_SETTINGS_FILLER_KEY = "settings_filler"
 private const val HOME_SETTINGS_ROW_KEY = "settings_row"
 private val PULL_SEARCH_THRESHOLD = 100.dp
@@ -734,8 +736,10 @@ fun ThingsHomePanel(
 
         // Свернули область в прокрученном до конца списке — он доезжает назад плавно, а не подскакивает (ListShrinkFiller)
         val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(lazyListState, displayedTree.map { it.key })
-        // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются мягче, чем при переезде
-        val listLeaving = com.example.ui.theme.rememberListLeaving(displayedTree.map { it.key })
+        // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются мягко. Быстрый сдвиг
+        // переезда — только у задач в списках разделов: здесь строки сдвигаются по-прежнему
+        val homeChange = com.example.ui.theme.rememberListChange(displayedTree.map { it.key })
+            .let { if (it == com.example.ui.theme.ListChange.MOVED) com.example.ui.theme.ListChange.OTHER else it }
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -847,7 +851,7 @@ fun ThingsHomePanel(
                 is HomeTreeItem.FabGap -> {
                     Box(
                         modifier = Modifier
-                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(listLeaving)))
+                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(homeChange)))
                             .fillMaxWidth()
                             .height(MaterialTheme.dimens.homeRowHeight)
                             .padding(vertical = ThingsSpacing.XS)
@@ -858,7 +862,7 @@ fun ThingsHomePanel(
                     // «N пізніших проєктів» — значок «Усі проєкти» (стопка проектов) серым; нажатие — «Пізніші проєкти»
                     Row(
                         modifier = Modifier
-                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(listLeaving)))
+                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(homeChange)))
                             .fillMaxWidth()
                             .height(MaterialTheme.dimens.homeRowHeight)
                             .clip(ThingsTheme.shapes.chipShape)
@@ -899,7 +903,7 @@ fun ThingsHomePanel(
                     ProjectItemRow(
                         project = treeItem.project,
                         fadeIn = cascade?.first ?: ThingsListMotion.fadeIn,
-                        placement = ThingsListMotion.shift(listLeaving),
+                        placement = ThingsListMotion.shift(homeChange, HOME_ROW_PLACEMENT),
                         fadeOut = cascade?.second ?: ThingsListMotion.fadeOut,
                         allTasks = allTasks,
                         isEditing = treeItem.project.id == editingProjectId,
@@ -957,7 +961,7 @@ fun ThingsHomePanel(
 
                     Column(
                         modifier = (if (!isAreaDragging && areaDragElev == ThingsElevation.NONE) {
-                            listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(listLeaving))
+                            listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(homeChange, HOME_ROW_PLACEMENT))
                         } else {
                             Modifier
                         })
@@ -1383,7 +1387,7 @@ private fun LazyItemScope.ProjectItemRow(
     onSwipeRight: (Item, Offset?) -> Unit,
     onSwipeLeft: (Item) -> Unit,
     onToggleSelect: (Item) -> Unit,
-    placement: androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> = ThingsListMotion.placement,
+    placement: androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> = HOME_ROW_PLACEMENT,
     fadeIn: androidx.compose.animation.core.FiniteAnimationSpec<Float> = ThingsListMotion.fadeIn,
     fadeOut: androidx.compose.animation.core.FiniteAnimationSpec<Float> = ThingsListMotion.fadeOut
 ) {

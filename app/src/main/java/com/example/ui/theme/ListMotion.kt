@@ -26,7 +26,10 @@ object ThingsListMotion {
      */
     val shiftEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
-    /** Строки переезжают и раздвигаются (перенос, смена раздела, появление) — быстро, как в Things */
+    /**
+     * Задача переезжает внутри списка (другой раздел, «Вечер», другой день в «Планах») или едет на новое место из
+     * сворачиваемого редактора, соседи расступаются и смыкаются — быстро, как в Things
+     */
     val placement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = shiftEasing)
 
     /**
@@ -38,8 +41,20 @@ object ThingsListMotion {
     /** Сдвиг соседей ушедшей строки — см. [leaveEasing] */
     val leavePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
 
-    /** Сдвиг строк: [leavePlacement], если за это изменение из списка ушли строки, иначе [placement] */
-    fun shift(leaving: Boolean): FiniteAnimationSpec<IntOffset> = if (leaving) leavePlacement else placement
+    /** Остальные сдвиги (новая строка, заголовок, баннер) — прежняя мягкая пружина списков */
+    val otherPlacement: FiniteAnimationSpec<IntOffset> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+        visibilityThreshold = IntOffset.VisibilityThreshold
+    )
+
+    /** Сдвиг строк по тому, что изменилось в списке: переезд — [placement], уход — [leavePlacement], иначе [other] */
+    fun shift(change: ListChange, other: FiniteAnimationSpec<IntOffset> = otherPlacement): FiniteAnimationSpec<IntOffset> =
+        when (change) {
+            ListChange.MOVED -> placement
+            ListChange.LEFT -> leavePlacement
+            ListChange.OTHER -> other
+        }
 
     /**
      * Соседи, пока строку тянут пальцем: жёсткая пружина без отскока. Строку могут повести обратно, и сосед
@@ -93,21 +108,42 @@ private const val SHIFT_TIME_SEARCH_STEPS = 20
 
 /** [LazyItemScope.animateItem] с движением [ThingsListMotion]; null — без этой части анимации */
 fun LazyItemScope.listItemMotion(
-    placement: FiniteAnimationSpec<IntOffset>? = ThingsListMotion.placement,
+    placement: FiniteAnimationSpec<IntOffset>? = ThingsListMotion.otherPlacement,
     fadeIn: FiniteAnimationSpec<Float>? = ThingsListMotion.fadeIn,
     fadeOut: FiniteAnimationSpec<Float>? = ThingsListMotion.fadeOut
 ): Modifier = Modifier.animateItem(fadeInSpec = fadeIn, placementSpec = placement, fadeOutSpec = fadeOut)
 
+/** Что изменилось в списке строк — по этому выбирается сдвиг [ThingsListMotion.shift] */
+enum class ListChange {
+    /** Оставшиеся строки встали в другом порядке: строка переехала внутри списка */
+    MOVED,
+    /** Строки только ушли (выполнены, удалены, перенесены в другой список) */
+    LEFT,
+    /** Остальное: строки добавились или ничего не сдвинулось */
+    OTHER
+}
+
+/** Изменение списка от ключей [previous] к [current] */
+internal fun listChange(previous: List<Any>, current: List<Any>): ListChange {
+    val previousSet = previous.toHashSet()
+    val currentSet = current.toHashSet()
+    // Переезд строки может заодно добавить или убрать заголовок раздела — сравнивается порядок общих строк
+    return when {
+        previous.filter { it in currentSet } != current.filter { it in previousSet } -> ListChange.MOVED
+        previous.any { it !in currentSet } -> ListChange.LEFT
+        else -> ListChange.OTHER
+    }
+}
+
 /**
- * Ушли ли из списка строки с прошлого изменения [keys]: по этому выбирается [ThingsListMotion.shift]. Анимация
- * берёт кривую в кадре, где начался сдвиг, поэтому значения на одно изменение хватает
+ * Изменение списка с прошлой композиции по ключам [keys]. Анимация берёт сдвиг в кадре, где он начался, поэтому
+ * значения на одно изменение хватает
  */
 @androidx.compose.runtime.Composable
-fun rememberListLeaving(keys: Collection<Any>): Boolean {
-    val previous = androidx.compose.runtime.remember { arrayOf<Set<Any>>(emptySet()) }
-    val current = keys.toSet()
-    // Каждый раз заново: следующая перекомпозиция без ушедших строк (перестановка) снова даёт быстрый сдвиг
-    val leaving = previous[0].any { it !in current }
-    androidx.compose.runtime.SideEffect { previous[0] = current }
-    return leaving
+fun rememberListChange(keys: List<Any>): ListChange {
+    val previous = androidx.compose.runtime.remember { arrayOf<List<Any>>(emptyList()) }
+    // Каждый раз заново: следующая перекомпозиция без изменений ключей снова даёт OTHER
+    val change = listChange(previous[0], keys)
+    androidx.compose.runtime.SideEffect { previous[0] = keys }
+    return change
 }
