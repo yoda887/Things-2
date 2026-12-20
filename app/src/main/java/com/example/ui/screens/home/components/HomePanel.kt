@@ -888,11 +888,12 @@ fun ThingsHomePanel(
                 }
                 is HomeTreeItem.ProjectItem -> {
                     // Проект сворачиваемой (раскрываемой) области — гаснет (проявляется) в свою очередь
+                    // Очередь при раскрытии — по мягкой кривой: по быстрой кривой сдвига почти все проекты проявлялись разом
                     val cascade = cascadeAreaId?.takeIf { it == treeItem.areaId }?.let { areaId ->
                         val siblings = localProjects.filter { it.areaId == areaId }
                         val step = siblings.indexOfFirst { it.id == treeItem.project.id }
                         if (step < 0) null
-                        else ThingsListMotion.cascadeFade(step, siblings.size, ThingsListMotion.shiftEasing) to
+                        else ThingsListMotion.cascadeFade(step, siblings.size, ThingsListMotion.leaveEasing) to
                             ThingsListMotion.cascadeFade(siblings.size - 1 - step, siblings.size, ThingsListMotion.leaveEasing)
                     }
                     ProjectItemRow(
