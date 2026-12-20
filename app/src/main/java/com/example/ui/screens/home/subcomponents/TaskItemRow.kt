@@ -364,7 +364,11 @@ fun TaskItemRow(
                         onConfirm = {
                             showUncheckConfirm = false
                             localCompleted = false
-                            onToggle()
+                            // Галочка сначала снимается на глазах, затем задача уходит — как при снятии отметки в других списках
+                            scope.launch {
+                                delay(COMPLETE_TOGGLE_DELAY_MS)
+                                onToggle()
+                            }
                         },
                         onDismiss = { showUncheckConfirm = false }
                     )
