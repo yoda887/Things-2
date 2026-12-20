@@ -102,7 +102,8 @@ private const val CHECKLIST_HANDLE_WIDTH_TO_FONT = 0.71f
 // Отступ строки и толщина разделителя тоже в долях шрифта — шаг строк и линии держат пропорцию к буквам
 private const val CHECKLIST_ROW_PADDING_TO_FONT = 0.48f
 private const val CHECKLIST_DIVIDER_TO_FONT = 0.09f
-private const val CHECKLIST_DELETE_COLLAPSE_MS = 250
+// Удалённый пункт сворачивается, как подтягиваются строки списков, и гаснет так же быстро (ThingsListMotion)
+private const val CHECKLIST_DELETE_COLLAPSE_MS = com.example.ui.theme.ThingsMotion.STANDARD
 // Отметка пункта: строка сразу заливается серым, держится и гаснет; сама строка на миг сжимается к центру
 private const val CHECKLIST_HIGHLIGHT_HOLD_MS = 170L
 private const val CHECKLIST_HIGHLIGHT_FADE_MS = 130
@@ -509,8 +510,13 @@ fun InlineChecklistPanel(
                                 }
                             },
                         enter = EnterTransition.None,
-                        exit = shrinkVertically(tween(CHECKLIST_DELETE_COLLAPSE_MS)) +
-                            fadeOut(tween(CHECKLIST_DELETE_COLLAPSE_MS))
+                        // Текст стоит на месте и гаснет, а нижние пункты поднимаются на его место. По умолчанию строка
+                        // сжимается к нижнему краю — текст ехал вверх, на пункт выше
+                        exit = shrinkVertically(
+                            tween(CHECKLIST_DELETE_COLLAPSE_MS, easing = FastOutSlowInEasing),
+                            shrinkTowards = Alignment.Top
+                        ) +
+                            fadeOut(com.example.ui.theme.ThingsListMotion.fadeOut)
                     ) {
                         Column(modifier = Modifier.padding(start = highlightMargin, end = clipEnd)) {
                             Row(
