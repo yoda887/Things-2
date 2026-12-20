@@ -24,12 +24,21 @@ fun EditorAttributesRow(
     gap: Dp,
     icons: @Composable () -> Unit,
     stackGap: Dp = com.example.ui.theme.ThingsSpacing.NONE,
+    // На сколько блок ещё станет шире к концу раскрытия редактора (при сворачивании — насколько был шире).
+    // Нижнее свойство встаёт рядом с иконками по ширине раскрытого редактора, а не этого кадра: иначе по ходу
+    // раскрытия оно перескакивало бы со строки над иконками к ним, и высота карточки менялась скачком
+    widthToCome: () -> Dp = { com.example.ui.theme.ThingsSpacing.NONE },
+    // Плавная смена высоты при правке свойств. Выключена, пока редактор раскрывается: ширина блока тогда
+    // меняется на каждом кадре, и анимация отставала бы от неё
+    animateSize: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Layout(
         contents = listOf(content, icons),
-        modifier = modifier.animateContentSize(tween(com.example.ui.theme.ThingsMotion.BASE, easing = FastOutSlowInEasing))
+        modifier = if (animateSize) {
+            modifier.animateContentSize(tween(com.example.ui.theme.ThingsMotion.BASE, easing = FastOutSlowInEasing))
+        } else modifier
     ) { (rows, iconParts), constraints ->
         val width = constraints.maxWidth
         val loose = Constraints(maxWidth = width)
@@ -40,9 +49,14 @@ fun EditorAttributesRow(
         val upper = rows.dropLast(1).map { it.measure(loose) }
         val last = rows.lastOrNull()
         val besideWidth = (width - iconsWidth - gap.roundToPx()).coerceAtLeast(0)
-        // Нижнее свойство целиком в одну строку до иконок — на их уровне
-        val fitsBeside = last != null && last.maxIntrinsicWidth(Constraints.Infinity) <= besideWidth
-        val lastPlaceable = last?.measure(if (fitsBeside) Constraints(maxWidth = besideWidth) else loose)
+        val besideAtEnd = besideWidth + widthToCome().roundToPx()
+        // Нижнее свойство целиком в одну строку до иконок (в раскрытом редакторе) — на их уровне
+        val fitsBeside = last != null && last.maxIntrinsicWidth(Constraints.Infinity) <= besideAtEnd
+        // Пока редактор не раскрыт, места рядом с иконками может не хватать — свойство не переносится, а заходит
+        // под них: эта нижняя часть карточки ещё скрыта
+        val lastPlaceable = last?.measure(
+            if (fitsBeside) Constraints(maxWidth = besideAtEnd.coerceIn(besideWidth, width)) else loose
+        )
 
         val upperHeight = upper.sumOf { it.height }
         val bottomLine = if (fitsBeside) maxOf(lastPlaceable!!.height, iconsHeight) else iconsHeight

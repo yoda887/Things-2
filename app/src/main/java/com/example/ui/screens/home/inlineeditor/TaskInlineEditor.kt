@@ -143,6 +143,8 @@ fun ThingsTaskInlineEditor(
     // Прогресс раскрытия (0..1) — функцией, а не числом: его читают только лямбды раскладки
     // и graphicsLayer, поэтому анимация не пересобирает редактор на каждом кадре.
     expansionProgress: () -> Float = { 1f },
+    // На сколько карточка ещё станет шире к концу раскрытия (её выносят за поля списка по прогрессу)
+    pendingWidth: () -> androidx.compose.ui.unit.Dp = { ThingsSpacing.NONE },
     // Полная высота содержимого редактора, измеренная в раскладке этого кадра (видимая часть — её доля
     // по прогрессу раскрытия). Нужна, чтобы подтянуть список, если редактор не помещается над нижним краем
     onFullHeightMeasured: (Int) -> Unit = {},
@@ -559,8 +561,17 @@ fun ThingsTaskInlineEditor(
             val hasRepeatRow = task.item.isRepeatTemplate || task.item.isRepeatCopy
             // Свойства и иконки тулбара: нижнее свойство — на уровне иконок, если целиком помещается до них
             // в одну строку; иначе — строкой выше, а иконки — на своей строке (EditorAttributesRow)
+            // Редактор раскрыт до конца — только тогда высота строки свойств меняется плавно
+            val fullyExpanded by remember { derivedStateOf { expansionProgress() >= 1f } }
+            // Ширина строки свойств к концу раскрытия: карточка ещё расширится, а поля редактора — вырастут
+            val paddingGrowth = expandedContentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) +
+                expandedContentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) -
+                collapsedContentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) -
+                collapsedContentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
             com.example.ui.screens.home.inlineeditor.components.EditorAttributesRow(
                 gap = ThingsSpacing.L,
+                widthToCome = { pendingWidth() - paddingGrowth * (1f - expansionProgress()) },
+                animateSize = fullyExpanded,
                 // Поднявшееся над иконками свойство — с промежутком, как между свойствами: промежуток между строками
                 // и поле строки свойства (у строки иконок своего поля нет)
                 stackGap = MaterialTheme.dimens.taskEditorDateToDeadlineSpacer + MaterialTheme.dimens.taskEditorIndicatorVerticalPadding,

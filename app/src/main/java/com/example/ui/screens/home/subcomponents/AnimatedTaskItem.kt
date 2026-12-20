@@ -604,6 +604,7 @@ fun AnimatedTaskItem(
                         outsideTouch = editorOutsideTouch,
                         liveFields = editorLiveFields,
                         expansionProgress = expansionProgress,
+                        pendingWidth = { EDITOR_EXTRA_PADDING * 2 * (1f - expansionProgress()) },
                         onFullHeightMeasured = { cardGeometry.editorFullHeight = it },
                         screen = screen,
                         onToggle = { currentTitle, currentNotes, currentSection, currentIsTonight, currentStartDate, currentDueDate, currentTags, currentProjectId, currentChecklist, currentPriority, currentReminderTime ->
