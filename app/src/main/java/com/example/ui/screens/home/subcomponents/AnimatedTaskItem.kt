@@ -809,15 +809,21 @@ fun AnimatedTaskItem(
         // без них плашки нет, как в Things
         if (showEditor) {
             run {
+                // Блок создаётся вместе с раскрытием (showEditor): с visible = true новый AnimatedVisibility пропустил бы
+                // появление, и плашки вставали целиком в первом кадре — начальное состояние «скрыто», цель — isExpanded
+                val pillsVisible = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+                pillsVisible.targetState = isExpanded
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = isExpanded,
-                    // Плашки появляются ближе к концу раскрытия карточки, когда она уже почти полной высоты
-                    enter = androidx.compose.animation.expandVertically(
-                        tween(durationMillis = PILL_ENTER_MS, delayMillis = PILL_ENTER_DELAY_MS)
-                    ) + androidx.compose.animation.fadeIn(
-                        tween(durationMillis = PILL_ENTER_MS, delayMillis = PILL_ENTER_DELAY_MS)
-                    ),
-                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+                    visibleState = pillsVisible,
+                    // Как в Things: плашки с первого кадра стоят под нижним краем карточки и едут с ним. Высота блока растёт
+                    // и убывает по тому же прогрессу, что и карточка, — соседи сдвигаются одним движением, а не второй раз
+                    // после раскрытия; сами плашки не обрезаются, только проявляются и гаснут
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, (placeable.height * expansionProgress()).roundToInt()) { placeable.place(0, 0) }
+                    },
+                    enter = androidx.compose.animation.fadeIn(tween(ThingsMotion.FAST)),
+                    exit = androidx.compose.animation.fadeOut(tween(ThingsMotion.BASE))
                 ) {
                     val progress = if (currentProject != null) projectProgressMap[currentProject.id] else null
                     val completedCount = progress?.completed ?: 0
@@ -1135,8 +1141,6 @@ private class ExpandedCardGeometry {
 }
 
 /** Плашки под раскрытой задачей появляются с этой задержкой от начала раскрытия (300 мс) и за это время */
-private const val PILL_ENTER_DELAY_MS = 200
-private const val PILL_ENTER_MS = 150
 
 /** Отступ над каждой плашкой под раскрытой задачей (место, повтор) — одинаковый, одна плашка или две */
 private val PILL_TOP_GAP = ThingsSpacing.M
