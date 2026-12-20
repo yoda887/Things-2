@@ -315,7 +315,9 @@ fun ProjectItemRow(
                         // В режиме выбора свайп вправо «Когда» не вызывает — как у задач
                         swipeRightPlain = isSelectionMode
                     ) {
-                        rowContent(Modifier.background(rowBackground))
+                        // Фон — по форме строки: иначе прямоугольник едет вместе со строкой и закрывает скруглённые
+                        // углы, которые свайп рисует у сдвигаемой карточки
+                        rowContent(Modifier.background(rowBackground, ThingsTheme.shapes.rowShape))
                     }
                 }
             }
