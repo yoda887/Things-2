@@ -1357,7 +1357,11 @@ fun ThingsCategoryListPanel(
                 }
             } else if (!hasTasks && screen != ActiveScreen.SEARCH && shownFabSlot == null) {
                 item(key = TaskListKeys.EMPTY_STATE) {
-                    Box(modifier = Modifier.padding(horizontal = ThingsSpacing.S)) {
+                    // Надпись «пусто» сменяет ушедшую последнюю строку — проявляется, когда та погасла
+                    Box(
+                        modifier = listItemMotion(placement = null, fadeIn = com.example.ui.theme.ThingsListMotion.fadeInAfterExit)
+                            .padding(horizontal = ThingsSpacing.S)
+                    ) {
                         EmptyStateView(textSecondaryColor = textSecondaryColor)
                     }
                 }

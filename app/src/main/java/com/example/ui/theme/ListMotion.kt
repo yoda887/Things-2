@@ -57,6 +57,11 @@ object ThingsListMotion {
     /** Строка уходит из списка — гаснет заметно, не пропадает: 150 мс на телефоне читались как исчезновение */
     val fadeOut: FiniteAnimationSpec<Float> = tween(ThingsMotion.MEDIUM)
 
+    /**
+     * То, что встаёт на место ушедших строк (надпись «пусто»), проявляется, когда они уже погасли, —
+     * не поверх них
+     */
+    val fadeInAfterExit: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD, delayMillis = ThingsMotion.MEDIUM)
 
     /**
      * Строка [step] из [steps] одинаковых строк, которые закрывает поднимающийся сосед (сворачивание области: нижняя —
