@@ -233,10 +233,11 @@ fun ThingsCategoryListPanel(
     val currentAllTasks by rememberUpdatedState(state.allTasks)
     val currentProjects by rememberUpdatedState(state.projects)
     val currentAreas by rememberUpdatedState(state.areas)
-    // Флаг: идёт ли анимация сворачивания редактора (300 мс)
-    var isEditorCollapsing by remember { mutableStateOf(false) }
     // Предыдущий ID развёрнутой задачи для обнаружения момента сворачивания
     var previousExpandedId by remember { mutableStateOf(inlineExpandedTaskId) }
+    // Задача, чей редактор сворачивается последним: только она едет на новое место анимацией, пока у остальных
+    // строк анимация перемещения выключена (см. isTransitionActive)
+    var collapsingTaskId by remember { mutableStateOf<String?>(null) }
 
     // Задача в открытом редакторе держит место в списке до сворачивания: правки (день, «Сегодня вечером»,
     // проект, правило повтора…) сохраняются сразу, но список раскладывается по её снимку, снятому при
@@ -267,22 +268,20 @@ fun ThingsCategoryListPanel(
         return others.toMutableList().apply { add(at, frozen) }
     }
 
-    // Обнаружение момента сворачивания редактора и задержка удаления задачи из списка
+    // Обнаружение момента сворачивания редактора: снимок задачи из него больше не нужен
     LaunchedEffect(inlineExpandedTaskId) {
-        val wasExpanded = previousExpandedId != null
+        val collapsedId = previousExpandedId
         previousExpandedId = inlineExpandedTaskId
-        if (wasExpanded && inlineExpandedTaskId == null) {
-            // Редактор только что начал сворачиваться — блокируем удаление задач из списка на 300 мс
-            isEditorCollapsing = true
-            delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
-            isEditorCollapsing = false
-            // После завершения анимации — полная синхронизация списка с ViewModel: только теперь
-            // отредактированная задача переезжает туда, куда её перенесли
+        if (collapsedId != null && inlineExpandedTaskId == null) {
+            collapsingTaskId = collapsedId
+            // Как в Things: снимок отпускается в самом начале сворачивания — карточка сжимается и одновременно
+            // едет на новое место, а ушедшая из списка задача сжимается и гаснет. Не ждём конца сворачивания:
+            // тогда задача переезжала или пропадала рывком уже после него
             frozenEdited = null
             frozenRule = null
             localTasksList = currentDisplayTasks
         } else {
-            isEditorCollapsing = false
+            collapsingTaskId = null
             freeze(inlineExpandedTaskId)
             localTasksList = layoutOf(currentDisplayTasks)
         }
@@ -292,17 +291,7 @@ fun ThingsCategoryListPanel(
     LaunchedEffect(state.displayTasks) {
         // Новая задача раскрывается раньше, чем появляется в списке, — снимок снимается при появлении
         if (frozenEdited == null && inlineExpandedTaskId != null) freeze(inlineExpandedTaskId)
-        if (isEditorCollapsing) {
-            // Во время сворачивания: обновляем ДАННЫЕ задач (новый заголовок и т.д.),
-            // но НЕ УДАЛЯЕМ задачи из списка (чтобы анимация сворачивания не прерывалась);
-            // отредактированная задача остаётся снимком до конца сворачивания
-            localTasksList = localTasksList.map { localTask ->
-                if (localTask.item.id == frozenEdited?.item?.id) localTask
-                else currentDisplayTasks.find { it.item.id == localTask.item.id } ?: localTask
-            }
-        } else {
-            localTasksList = layoutOf(state.displayTasks)
-        }
+        localTasksList = layoutOf(state.displayTasks)
     }
     // Остальные данные раскладки — тоже со снимком задачи из редактора: её правило повтора («Повторяющиеся»)
     // и она среди всех задач (Logbook тега, иначе выполненная из редактора задача встала бы в нём второй раз)
@@ -1033,7 +1022,10 @@ fun ThingsCategoryListPanel(
     // приземление карточки (200 мс): мягкая пружина доезжает около 370 мс, и после резкого
     // отпускания был виден хвост чужой анимации — соседняя строка доползала уже после посадки
     val placementSpec: androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>? = when {
-        isTransitionActive -> null
+        // Строки идут ровно за размером раскрываемой (сворачиваемой) карточки. Но если сворачиваемая задача ушла из
+        // списка, её место освобождается сразу — соседи поднимаются анимацией, пока она гаснет
+        isTransitionActive && localTasksList.any { it.item.id == collapsingTaskId } -> null
+        isTransitionActive && collapsingTaskId == null -> null
         // Промежуток от нажатия на «+» растёт, продолжая прокрутку: строки под ним идут ровно за его высотой
         fabTapGap -> null
         dragDropState.draggedItemKey != null -> com.example.ui.theme.ThingsListMotion.dragPlacement
@@ -1390,8 +1382,11 @@ fun ThingsCategoryListPanel(
                     when (item) {
                         is ItemWithChecklist -> {
                             // Задача из редактора стоит в списке снимком — сама строка и редактор берут живые данные
-                            val liveItem = if (item.item.id == frozenEdited?.item?.id) {
-                                state.displayTasks.firstOrNull { it.item.id == item.item.id } ?: item
+                            // Сворачиваемая — тоже живые: ушедшая из списка гаснет со своими новыми данными, а не со
+                            // снимком (иначе в уходящей плашке под карточкой всплывал прежний проект)
+                            val liveItem = if (item.item.id == frozenEdited?.item?.id || item.item.id == collapsingTaskId) {
+                                state.displayTasks.firstOrNull { it.item.id == item.item.id }
+                                    ?: state.allTasks.firstOrNull { it.item.id == item.item.id } ?: item
                             } else item
                             // Ушедшая из «Входящих» (под плашкой) — та же строка, что у задачи: съезжает под плашку по ключу,
                             // с ней можно всё; бледная, пока не раскрыта
@@ -1479,7 +1474,9 @@ fun ThingsCategoryListPanel(
                                 } else {
                                     listItemMotion(
                                         // Новая задача после сброса «+» раскрывается из центра сама (AnimatedTaskItem)
-                                        placement = placementSpec,
+                                        placement = if (isTransitionActive && item.item.id == collapsingTaskId) {
+                                            com.example.ui.theme.ThingsListMotion.placement
+                                        } else placementSpec,
                                         fadeIn = if (fabDrag?.freshTaskId == item.item.id) null else com.example.ui.theme.ThingsListMotion.fadeIn
                                     )
                                 })
