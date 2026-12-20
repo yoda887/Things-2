@@ -2,6 +2,7 @@ package com.example.ui.screens.home.components
 
 import com.example.ui.theme.ThingsListMotion
 import com.example.ui.theme.listItemMotion
+import com.example.ui.components.listShrinkFillerItem
 import com.example.ui.components.fabdrag.actionAt
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -731,6 +732,8 @@ fun ThingsHomePanel(
             bringIntoView(imeBottom)
         }
 
+        // Свернули область в прокрученном до конца списке — он доезжает назад плавно, а не подскакивает (ListShrinkFiller)
+        val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(lazyListState, displayedTree.map { it.key })
         // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются мягче, чем при переезде
         val listLeaving = com.example.ui.theme.rememberListLeaving(displayedTree.map { it.key })
         LazyColumn(
@@ -1156,6 +1159,7 @@ fun ThingsHomePanel(
 
         // Строка «Налаштування»: сразу под списком, а если список короче экрана — у нижнего края,
         // напротив кнопки «+». Высоту промежутка над ней задаёт homeSettingsFillerPx
+        listShrinkFillerItem(shrinkFiller)
         item(key = HOME_SETTINGS_FILLER_KEY) {
             Spacer(modifier = Modifier.height(with(density) { homeSettingsFillerPx.toDp() }))
         }

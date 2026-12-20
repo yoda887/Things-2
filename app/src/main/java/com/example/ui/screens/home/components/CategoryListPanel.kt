@@ -1,6 +1,7 @@
 package com.example.ui.screens.home.components
 
 import com.example.ui.theme.listItemMotion
+import com.example.ui.components.listShrinkFillerItem
 import com.example.ui.components.fabdrag.actionAt
 import androidx.compose.material.icons.automirrored.filled.ShortText
 import androidx.compose.ui.layout.findRootCoordinates
@@ -1139,6 +1140,8 @@ fun ThingsCategoryListPanel(
             (if (listPanelWidthPx > 0) with(density) { listPanelWidthPx.toDp() } else null)
     ) {
     Box(modifier = Modifier.fillMaxSize().background(bkgColor).onSizeChanged { listPanelWidthPx = it.width }) {
+        // Убрали строки в прокрученном до конца списке — он доезжает назад плавно, а не подскакивает (ListShrinkFiller)
+        val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(lazyListState, flattened.mapNotNull { listItemKey(it) })
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -1956,6 +1959,7 @@ fun ThingsCategoryListPanel(
                 item {
                     Spacer(modifier = Modifier.height(bottomSpacerHeight))
                 }
+                listShrinkFillerItem(shrinkFiller)
             }
         }
 
