@@ -58,6 +58,16 @@ object ThingsListMotion {
     val fadeOut: FiniteAnimationSpec<Float> = tween(ThingsMotion.MEDIUM)
 
 
+    /**
+     * Строка [step] из [steps] одинаковых строк, которые закрывает поднимающийся сосед (сворачивание области: нижняя —
+     * [step] 0) или открывает опускающийся (раскрытие: верхняя — 0), гаснет или проявляется ровно за то время, пока
+     * сосед проходит её высоту: строки исчезают и появляются по очереди, вслед за ним, а не все разом
+     */
+    fun cascadeFade(step: Int, steps: Int, easing: Easing): FiniteAnimationSpec<Float> {
+        val start = shiftTimeAt(step.toFloat() / steps, easing)
+        val end = shiftTimeAt((step + 1f) / steps, easing)
+        return tween(durationMillis = (end - start).coerceAtLeast(ThingsMotion.FAST), delayMillis = start, easing = LinearEasing)
+    }
 
     /** Через сколько мс после начала сдвига с кривой [easing] строки проходят долю [fraction] пути */
     internal fun shiftTimeAt(fraction: Float, easing: Easing = shiftEasing): Int {

@@ -112,6 +112,8 @@ import com.example.ui.theme.*
 // Строка «Налаштування» внизу главного экрана стоит на одной высоте с кнопкой «+» (56 dp, 16 dp от края)
 private val HOME_FAB_SIZE = 56.dp
 private val HOME_FAB_EDGE_MARGIN = 16.dp
+/** Сколько держать каскад области: дольше сдвига строк, чтобы последний проект успел погаснуть (проявиться) */
+private const val CASCADE_AREA_HOLD_MS = 600L
 private const val HOME_SETTINGS_FILLER_KEY = "settings_filler"
 private const val HOME_SETTINGS_ROW_KEY = "settings_row"
 private val PULL_SEARCH_THRESHOLD = 100.dp
@@ -305,6 +307,22 @@ fun ThingsHomePanel(
     // Свёрнутые с прошлого раза области — сразу, с первого кадра, без мигания раскрытыми
     val expandedStates = remember {
         mutableStateMapOf<String, Boolean>().apply { collapsedAreaIds.forEach { put(it, false) } }
+    }
+    // Область, у которой проекты гаснут (проявляются) по очереди вслед за строкой ниже — пока она сворачивается
+    // (раскрывается). Сворачивание — на композицию позже: спецификацию ухода строка берёт из последней композиции,
+    // в которой ещё была в списке, поэтому проекты должны узнать о каскаде до того, как уйдут
+    var cascadeAreaId by remember { mutableStateOf<String?>(null) }
+    var pendingCollapseAreaId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingCollapseAreaId) {
+        val id = pendingCollapseAreaId ?: return@LaunchedEffect
+        expandedStates[id] = false
+        onAreaExpandedChange(id, false)
+        pendingCollapseAreaId = null
+    }
+    LaunchedEffect(cascadeAreaId) {
+        if (cascadeAreaId == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(CASCADE_AREA_HOLD_MS)
+        cascadeAreaId = null
     }
     
     LaunchedEffect(areas) {
@@ -866,9 +884,19 @@ fun ThingsHomePanel(
                     }
                 }
                 is HomeTreeItem.ProjectItem -> {
+                    // Проект сворачиваемой (раскрываемой) области — гаснет (проявляется) в свою очередь
+                    val cascade = cascadeAreaId?.takeIf { it == treeItem.areaId }?.let { areaId ->
+                        val siblings = localProjects.filter { it.areaId == areaId }
+                        val step = siblings.indexOfFirst { it.id == treeItem.project.id }
+                        if (step < 0) null
+                        else ThingsListMotion.cascadeFade(step, siblings.size, ThingsListMotion.shiftEasing) to
+                            ThingsListMotion.cascadeFade(siblings.size - 1 - step, siblings.size, ThingsListMotion.leaveEasing)
+                    }
                     ProjectItemRow(
                         project = treeItem.project,
+                        fadeIn = cascade?.first ?: ThingsListMotion.fadeIn,
                         placement = ThingsListMotion.shift(listLeaving),
+                        fadeOut = cascade?.second ?: ThingsListMotion.fadeOut,
                         allTasks = allTasks,
                         isEditing = treeItem.project.id == editingProjectId,
                         dragDropState = dragDropState,
@@ -1097,8 +1125,13 @@ fun ThingsHomePanel(
                             if (hasProjects) {
                                 IconButton(
                                     onClick = {
-                                        expandedStates[area.id] = !isExpanded
-                                        onAreaExpandedChange(area.id, !isExpanded)
+                                        cascadeAreaId = area.id
+                                        if (isExpanded) {
+                                            pendingCollapseAreaId = area.id
+                                        } else {
+                                            expandedStates[area.id] = true
+                                            onAreaExpandedChange(area.id, true)
+                                        }
                                     },
                                     modifier = Modifier.size(MaterialTheme.dimens.homeAreaToggleSize)
                                 ) {
