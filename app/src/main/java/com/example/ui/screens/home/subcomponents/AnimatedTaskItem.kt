@@ -815,14 +815,13 @@ fun AnimatedTaskItem(
                 pillsVisible.targetState = isExpanded
                 androidx.compose.animation.AnimatedVisibility(
                     visibleState = pillsVisible,
-                    // Как в Things: плашки с первого кадра стоят под нижним краем карточки и едут с ним. Высота блока растёт
-                    // и убывает по тому же прогрессу, что и карточка, — соседи сдвигаются одним движением, а не второй раз
-                    // после раскрытия; сами плашки не обрезаются, только проявляются и гаснут
+                    // Место под плашки растёт по тому же прогрессу, что и карточка, — соседи сдвигаются одним движением.
+                    // Сами плашки не растут и не обрезаются: проявляются со второй трети раскрытия и заканчивают вместе с ним
                     modifier = Modifier.layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, (placeable.height * expansionProgress()).roundToInt()) { placeable.place(0, 0) }
                     },
-                    enter = androidx.compose.animation.fadeIn(tween(ThingsMotion.FAST)),
+                    enter = androidx.compose.animation.fadeIn(tween(durationMillis = PILL_ENTER_MS, delayMillis = PILL_ENTER_DELAY_MS)),
                     exit = androidx.compose.animation.fadeOut(tween(ThingsMotion.BASE))
                 ) {
                     val progress = if (currentProject != null) projectProgressMap[currentProject.id] else null
@@ -1140,7 +1139,9 @@ private class ExpandedCardGeometry {
     var measured = false
 }
 
-/** Плашки под раскрытой задачей появляются с этой задержкой от начала раскрытия (300 мс) и за это время */
+/** Плашки под раскрытой задачей начинают проявляться с этой задержкой и заканчивают вместе с раскрытием (300 мс) */
+private const val PILL_ENTER_DELAY_MS = ThingsMotion.FAST
+private const val PILL_ENTER_MS = com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS.toInt() - PILL_ENTER_DELAY_MS
 
 /** Отступ над каждой плашкой под раскрытой задачей (место, повтор) — одинаковый, одна плашка или две */
 private val PILL_TOP_GAP = ThingsSpacing.M
