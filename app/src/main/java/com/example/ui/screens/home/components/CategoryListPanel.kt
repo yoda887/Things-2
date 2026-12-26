@@ -71,6 +71,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.Animatable
@@ -200,6 +201,11 @@ fun ThingsCategoryListPanel(
     onEvent: (ThingsCategoryListEvent) -> Unit,
     onDialogsActiveChange: (Boolean) -> Unit = {}
 ) {
+    // Экран передаёт новый обработчик при каждой смене состояния; строкам нужен один и тот же, иначе раскрытие одной
+    // задачи пересобирает их все. Вызывается всегда самый свежий
+    val latestOnEvent by rememberUpdatedState(onEvent)
+    @Suppress("NAME_SHADOWING")
+    val onEvent: (ThingsCategoryListEvent) -> Unit = remember { { latestOnEvent(it) } }
     val screen = state.screen
     val project = state.project
     val area = state.area
@@ -211,10 +217,15 @@ fun ThingsCategoryListPanel(
     val dividerColor = ThingsTheme.colors.divider
     val highlightedTaskId = state.highlightedTaskId
     val calendarEvents = state.calendarEvents
-    val allSavedTags = state.allSavedTags
-    val allSavedTagObjects = state.allSavedTagObjects
-    val projects = state.projects
-    val areasState = state.areas
+    // Состояние экрана пересобирается целиком и при раскрытии задачи: равный прежнему список строкам отдаётся тем же
+    // объектом (remember сравнивает ключ по содержимому), иначе каждая строка пересобиралась бы из-за новой ссылки
+    val allSavedTags = remember(state.allSavedTags) { state.allSavedTags }
+    val allSavedTagObjects = remember(state.allSavedTagObjects) { state.allSavedTagObjects }
+    val projects = remember(state.projects) { state.projects }
+    val areasState = remember(state.areas) { state.areas }
+    val rowDisplayTasks = remember(state.displayTasks) { state.displayTasks }
+    val rowAllTasks = remember(state.allTasks) { state.allTasks }
+    val rowProjectProgress = remember(state.projectProgressMap) { state.projectProgressMap }
 
     val configuration = LocalConfiguration.current
     val isLargeScreen = configuration.screenWidthDp >= 600
@@ -351,7 +362,7 @@ fun ThingsCategoryListPanel(
      * регулярный — после выбора «Исключение» / «Обновить правило». False — переносить нечего (нет правила).
      */
     fun requestRepeatMove(templateId: String, day: Long): Boolean {
-        val rule = state.repeatRules[templateId]?.let { com.example.domain.repeat.RepeatRule.decode(it.rrule) } ?: return false
+        val rule = currentRepeatRules[templateId]?.let { com.example.domain.repeat.RepeatRule.decode(it.rrule) } ?: return false
         if (rule.afterCompletion) {
             onEvent(ThingsCategoryListEvent.MoveRepeat(templateId, day, updateRule = false))
         } else {
@@ -1007,6 +1018,12 @@ fun ThingsCategoryListPanel(
     }
 
     val globalDimAlpha by animateFloatAsState(targetValue = if (anyExpanded) 0.3f else 1f, label = "globalDim")
+    // Последняя раскрытая задача: она не затеняется и при сворачивании, пока гаснет затенение остальных
+    val lastExpandedId = remember { mutableStateOf<String?>(null) }
+    SideEffect { if (inlineExpandedTaskId != null) lastExpandedId.value = inlineExpandedTaskId }
+    // Строки читают раскрытие и затенение в отрисовке и жестах — раскрытие одной задачи не пересобирает все строки
+    val editorOpen: () -> Boolean = remember { { isEditorOpen } }
+    val rowDimAlpha: (String) -> Float = remember { { id -> if (id == lastExpandedId.value) 1f else globalDimAlpha } }
 
     var isTransitionActive by remember { mutableStateOf(false) }
 
@@ -1105,7 +1122,10 @@ fun ThingsCategoryListPanel(
     )
 
     // Полоса под строкой состояния темнеет вместе с фоном списка (редактор задачи)
-    if (anyExpanded || bkgColor != ThingsTheme.colors.background) {
+    // Цвет меняется каждый кадр: панель следит только за тем, затемнён ли фон, иначе она пересобирается всю анимацию
+    val listBackground = ThingsTheme.colors.background
+    val isBackgroundTinted by remember(listBackground) { derivedStateOf { bkgColor != listBackground } }
+    if (anyExpanded || isBackgroundTinted) {
         com.example.ui.components.StatusBarTintLayer(com.example.ui.components.StatusBarTint.BASE) { bkgColor }
     }
 
@@ -1131,7 +1151,7 @@ fun ThingsCategoryListPanel(
         com.example.ui.screens.home.inlineeditor.components.LocalEditorListWidth provides
             (if (listPanelWidthPx > 0) with(density) { listPanelWidthPx.toDp() } else null)
     ) {
-    Box(modifier = Modifier.fillMaxSize().background(bkgColor).onSizeChanged { listPanelWidthPx = it.width }) {
+    Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(bkgColor) }.onSizeChanged { listPanelWidthPx = it.width }) {
         // Убрали строки в прокрученном до конца списке — он доезжает назад плавно, а не подскакивает (ListShrinkFiller)
         val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(lazyListState, flattened.mapNotNull { listItemKey(it) })
         LazyColumn(
@@ -1185,7 +1205,7 @@ fun ThingsCategoryListPanel(
                         tag = state.tag,
                         scaleFactor = scaleFactor,
                         textPrimaryColor = textPrimaryColor,
-                        globalDimAlpha = globalDimAlpha,
+                        globalDimAlpha = { globalDimAlpha },
                         onDeleteProject = { onEvent(ThingsCategoryListEvent.DeleteProject(it)) },
                         projectContentCount = project?.let { p ->
                             com.example.domain.lists.ProjectList.contentCount(p.id, state.allTasks.map { it.item }, state.allHeadings)
@@ -1402,6 +1422,23 @@ fun ThingsCategoryListPanel(
                                 ) else androidx.compose.animation.core.tween(ThingsMotion.BASE),
                                 label = "inboxGhostAlpha"
                             )
+                            // Движение строки — на обёртке: его смена в начале и конце раскрытия не пересобирает саму строку.
+                            // Порядок отрисовки тоже здесь: поднятая и раскрытая карточки лежат над соседями
+                            Box(
+                                (if (dragDropState.draggedItemKey == item.item.id) Modifier else listItemMotion(
+                                    // Новая задача после сброса «+» раскрывается из центра сама (AnimatedTaskItem)
+                                    placement = if (isTransitionActive && item.item.id == collapsingTaskId) {
+                                        com.example.ui.theme.ThingsListMotion.placement
+                                    } else placementSpec,
+                                    fadeIn = if (fabDrag?.freshTaskId == item.item.id) null else com.example.ui.theme.ThingsListMotion.fadeIn
+                                )).zIndex(
+                                    when (item.item.id) {
+                                        dragDropState.draggedItemKey -> 100f
+                                        lastExpandedId.value -> 1f
+                                        else -> 0f
+                                    }
+                                )
+                            ) {
                             AnimatedTaskItem(
                                 taskWrapper = liveItem,
                                 // В «Повторюваних завданнях» в конце «Планов» у шаблона без следующего повтора — «Пауза» (на паузе), иначе «Чекає»
@@ -1410,7 +1447,9 @@ fun ThingsCategoryListPanel(
                                         ?.let { stringResource(if (state.repeatRules[it.id]?.isActive == false) R.string.repeat_paused else R.string.repeat_waiting) }
                                 else null,
                                 dragDropState = dragDropState,
-                                inlineExpandedTaskId = inlineExpandedTaskId,
+                                isExpanded = inlineExpandedTaskId == item.item.id,
+                                editorOpen = editorOpen,
+                                dimAlpha = rowDimAlpha,
                                 editorOutsideTouch = editorOutsideTouch,
                                 editorLiveFields = editorLiveFields,
                                 textPrimaryColor = textPrimaryColor,
@@ -1436,12 +1475,12 @@ fun ThingsCategoryListPanel(
                                         // ближайший повтор на другой день — решает домен (RepeatDrops)
                                         val result = com.example.domain.repeat.RepeatDrops.afterDrag(
                                             items = event.items,
-                                            stored = { id -> state.allTasks.firstOrNull { it.item.id == id }?.item },
-                                            shown = state.displayTasks.map { it.item }
+                                            stored = { id -> currentAllTasks.firstOrNull { it.item.id == id }?.item },
+                                            shown = currentDisplayTasks.map { it.item }
                                         )
                                         if (result.save.isNotEmpty()) onEvent(ThingsCategoryListEvent.ReorderTasks(result.save))
                                         result.moved?.let { (templateId, day) ->
-                                            if (!requestRepeatMove(templateId, day)) localTasksList = state.displayTasks
+                                            if (!requestRepeatMove(templateId, day)) localTasksList = currentDisplayTasks
                                         }
                                     } else if (event is ThingsCategoryListEvent.RepeatTemplateAction && event.action == RepeatAction.EDIT) {
                                         // «Изменить правило» — окно «Повторять» с правилом шаблона
@@ -1455,9 +1494,9 @@ fun ThingsCategoryListPanel(
                                 upcomingDays = upcomingDays,
                                 projectHeadingIds = projectHeadingIds,
                                 localTasksList = localTasksList,
-                                displayTasks = state.displayTasks,
-                                allTasks = state.allTasks,
-                                projectProgressMap = state.projectProgressMap,
+                                displayTasks = rowDisplayTasks,
+                                allTasks = rowAllTasks,
+                                projectProgressMap = rowProjectProgress,
                                 onLocalTasksListChange = { localTasksList = it },
                                 upcomingDrag = upcomingDrag,
                                 lazyListState = lazyListState,
@@ -1469,18 +1508,9 @@ fun ThingsCategoryListPanel(
                                 onToggleSelect = { onEvent(ThingsCategoryListEvent.ToggleTaskSelection(item.item.id)) },
                                 selectedTaskIds = state.selectedTaskIds,
                                 onExitSelectionMode = { onEvent(ThingsCategoryListEvent.ExitSelectionMode) },
-                                modifier = (if (screen == ActiveScreen.INBOX) Modifier.graphicsLayer { alpha = ghostAlpha.value } else Modifier).then(if (dragDropState.draggedItemKey == item.item.id) {
-                                    Modifier
-                                } else {
-                                    listItemMotion(
-                                        // Новая задача после сброса «+» раскрывается из центра сама (AnimatedTaskItem)
-                                        placement = if (isTransitionActive && item.item.id == collapsingTaskId) {
-                                            com.example.ui.theme.ThingsListMotion.placement
-                                        } else placementSpec,
-                                        fadeIn = if (fabDrag?.freshTaskId == item.item.id) null else com.example.ui.theme.ThingsListMotion.fadeIn
-                                    )
-                                })
+                                modifier = if (screen == ActiveScreen.INBOX) Modifier.graphicsLayer { alpha = ghostAlpha.value } else Modifier
                             )
+                            }
                         }
                         is Item -> {
                             val task = item
@@ -1513,10 +1543,11 @@ fun ThingsCategoryListPanel(
                                     stackHidden = laterGestures && task.id != dragDropState.draggedItemKey &&
                                         task.id in dragDropState.stackedDragKeys,
                                     stackSize = if (laterGestures && task.id == dragDropState.draggedItemKey) dragDropState.stackedDragKeys.size else 0,
-                                    tasks = state.displayTasks,
-                                    projectProgressMap = state.projectProgressMap,
+                                    tasks = rowDisplayTasks,
+                                    projectProgressMap = rowProjectProgress,
                                     textPrimaryColor = textPrimaryColor,
-                                    inlineExpandedTaskId = inlineExpandedTaskId,
+                                    dimAlpha = { globalDimAlpha },
+                                    rowBackground = { bkgColor },
                                     onProjectClick = { onEvent(ThingsCategoryListEvent.ClickProject(it)) },
                                     // Дата закрытия — у закрытых проектов в «Журнале» и особых списках проектов
                                     closedAt = if (
@@ -1941,7 +1972,7 @@ fun ThingsCategoryListPanel(
                                     textPrimaryColor = textPrimaryColor,
                                     textSecondaryColor = textSecondaryColor,
                                     dividerColor = dividerColor,
-                                    dimAlpha = dimAlpha,
+                                    dimAlpha = { dimAlpha },
                                     isLaterItemsHidden = isLaterItemsHidden,
                                     laterCount = areaLaterCount,
                                     onLaterToggleClick = { isLaterItemsHidden = !isLaterItemsHidden },

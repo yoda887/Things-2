@@ -1,5 +1,6 @@
 package com.example.ui.screens.home.subcomponents
 
+import kotlinx.coroutines.flow.filter
 import com.example.ui.components.foundHighlight
 import androidx.compose.material.icons.filled.Notifications
 import com.example.ui.viewmodel.ActiveScreen
@@ -94,7 +95,8 @@ fun TaskItemRow(
     isHighlighted: Boolean = false,
     // Задача, к которой перешли из Quick Find (см. FOUND_HIGHLIGHT_DELAY_MS)
     isFound: Boolean = false,
-    isDimmed: Boolean = false,
+    // Читается в момент нажатия, а не в композиции: раскрытие чужой задачи не пересобирает строку
+    isDimmed: () -> Boolean = { false },
     isBeingDeleted: Boolean = false,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
@@ -267,7 +269,7 @@ fun TaskItemRow(
             .then(dragModifier)
             .clickable(
                 interactionSource = rowInteractionSource,
-                indication = if (isDimmed || isSelectionMode) null else androidx.compose.foundation.LocalIndication.current,
+                indication = if (isSelectionMode) null else rememberDimmableIndication(isDimmed),
                 enabled = !isCalendarTask && !isSelectionMode
             ) { onClick() }
             .padding(start = startPadding, end = endPadding),
@@ -696,6 +698,33 @@ sealed class DateIndicatorResult {
     data class TextIndicator(
         val text: String
     ) : DateIndicatorResult()
+}
+
+/** Отклик нажатия, который молчит у затенённой строки — проверяется в момент нажатия, без рекомпозиции */
+@Composable
+private fun rememberDimmableIndication(isDimmed: () -> Boolean): androidx.compose.foundation.Indication? {
+    val base = androidx.compose.foundation.LocalIndication.current
+    return remember(base, isDimmed) {
+        // shortcut: обычный Indication (не фабрика узлов) не фильтруется — так было бы только без ripple темы
+        if (base is androidx.compose.foundation.IndicationNodeFactory) DimmableIndication(base, isDimmed) else base
+    }
+}
+
+private class DimmableIndication(
+    private val base: androidx.compose.foundation.IndicationNodeFactory,
+    private val isDimmed: () -> Boolean
+) : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(
+        interactionSource: androidx.compose.foundation.interaction.InteractionSource
+    ): androidx.compose.ui.node.DelegatableNode = base.create(object : androidx.compose.foundation.interaction.InteractionSource {
+        // Отпускание без показанного нажатия ripple просто пропускает
+        override val interactions = interactionSource.interactions.filter {
+            it !is androidx.compose.foundation.interaction.PressInteraction.Press || !isDimmed()
+        }
+    })
+
+    override fun equals(other: Any?) = other is DimmableIndication && other.base == base && other.isDimmed === isDimmed
+    override fun hashCode() = 31 * base.hashCode() + isDimmed.hashCode()
 }
 
 /**

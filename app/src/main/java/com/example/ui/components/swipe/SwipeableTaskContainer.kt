@@ -67,10 +67,13 @@ fun SwipeableTaskContainer(
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
     enabled: Boolean = true,
+    // Проверяется в начале жеста, без рекомпозиции: так строки отключают свайп, пока раскрыта чужая задача
+    allowSwipe: () -> Boolean = { true },
     swipeRightEnabled: Boolean = true,
     swipeRightPlain: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val currentAllowSwipe by androidx.compose.runtime.rememberUpdatedState(allowSwipe)
     // Текущее смещение элемента по горизонтали (в пикселях)
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -200,6 +203,7 @@ fun SwipeableTaskContainer(
                             awaitPointerEventScope {
                                 while (true) {
                                     val down = awaitFirstDown(requireUnconsumed = false)
+                                    if (!currentAllowSwipe()) continue
                                     val pointerId = down.id
                                     var rawOffsetX = 0f
                                     var rawOffsetY = 0f

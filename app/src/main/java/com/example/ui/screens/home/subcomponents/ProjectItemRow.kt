@@ -5,7 +5,6 @@ import com.example.ui.theme.ThingsIconSize
 import com.example.ui.theme.ThingsAlpha
 import com.example.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import com.example.ui.theme.ThingsTheme
@@ -21,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +73,10 @@ fun ProjectItemRow(
     tasks: List<ItemWithChecklist> = emptyList(),
     projectProgressMap: Map<String, ProjectProgress> = emptyMap(),
     textPrimaryColor: Color,
-    inlineExpandedTaskId: String?,
+    // Затенение, пока раскрыт редактор задачи (1 — без затенения): читается при отрисовке, без рекомпозиции строки
+    dimAlpha: () -> Float = { 1f },
+    // Фон строки (под ним прячутся действия свайпа) — цвет фона списка: темнеет вместе с ним, когда раскрыт редактор
+    rowBackground: () -> Color,
     onProjectClick: (Item) -> Unit,
     // Дата закрытия перед названием — в «Журнале», в той же колонке, что у закрытых задач
     closedAt: Long? = null,
@@ -104,16 +108,7 @@ fun ProjectItemRow(
     val totalCount = progress?.total ?: tasks.count { it.item.projectId == project.id }
     // Выполненный или отменённый проект («Журнал», Logbook поиска) — кольцо с галочкой или крестиком
     val isDone = project.isCompleted || project.status == Item.STATUS_CANCELLED
-    val shouldDim = inlineExpandedTaskId != null
-    val dimAlpha by animateFloatAsState(
-        targetValue = if (shouldDim) 0.3f else 1f,
-        label = "dimAlpha_proj_${project.id}"
-    )
-    // Фон строки (под ним прячутся действия свайпа) темнеет вместе с фоном списка, когда раскрыт редактор задачи
-    val rowBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = if (shouldDim) ThingsTheme.colors.listDim else ThingsTheme.colors.background,
-        label = "rowBg_proj_${project.id}"
-    )
+    val rowShape = ThingsTheme.shapes.rowShape
 
     val rowContent: @Composable (Modifier) -> Unit = { rowModifier ->
     Row(
@@ -123,7 +118,7 @@ fun ProjectItemRow(
             .clip(ThingsTheme.shapes.rowShape)
             .selectionTint(if (isSelected) ThingsTheme.colors.accentSelection else Color.Transparent)
             .clickable { if (isSelectionMode) onToggleSelect() else onProjectClick(project) }
-            .graphicsLayer { alpha = dimAlpha }
+            .graphicsLayer { alpha = dimAlpha() }
             .padding(
                 start = MaterialTheme.dimens.taskRowStartPadding,
                 end = MaterialTheme.dimens.taskRowEndPadding
@@ -317,7 +312,9 @@ fun ProjectItemRow(
                     ) {
                         // Фон — по форме строки: иначе прямоугольник едет вместе со строкой и закрывает скруглённые
                         // углы, которые свайп рисует у сдвигаемой карточки
-                        rowContent(Modifier.background(rowBackground, ThingsTheme.shapes.rowShape))
+                        rowContent(Modifier.drawBehind {
+                            drawOutline(rowShape.createOutline(size, layoutDirection, this), rowBackground())
+                        })
                     }
                 }
             }

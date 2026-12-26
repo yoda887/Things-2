@@ -77,7 +77,8 @@ fun MainCategoryHeader(
     tag: Tag? = null,
     scaleFactor: Float,
     textPrimaryColor: Color,
-    globalDimAlpha: Float,
+    // Затенение под редактором задачи: читается в отрисовке — анимация не пересобирает заголовок
+    globalDimAlpha: () -> Float,
     onDeleteProject: (Item) -> Unit = {},
     // Сколько задач и заголовков удалится вместе с проектом — для предупреждения (ProjectList.contentCount)
     projectContentCount: Int = 0,
@@ -111,7 +112,7 @@ fun MainCategoryHeader(
                 top = MaterialTheme.dimens.mainHeaderPaddingTop,
                 bottom = if (screen == ActiveScreen.PROJECT_DETAIL) ThingsSpacing.S else MaterialTheme.dimens.mainHeaderPaddingBottom
             )
-            .graphicsLayer { alpha = globalDimAlpha },
+            .graphicsLayer { alpha = globalDimAlpha() },
         verticalAlignment = Alignment.CenterVertically
     ) {
         when (screen) {
@@ -589,7 +590,7 @@ fun SubCategoryHeader(
     textPrimaryColor: Color,
     textSecondaryColor: Color,
     dividerColor: Color,
-    dimAlpha: Float,
+    dimAlpha: () -> Float,
     isLaterItemsHidden: Boolean = false,
     // Сколько объектов под плашкой «пізніші» области (дела и проекты «Планов» и «Когда-нибудь»)
     laterCount: Int = 0,
@@ -600,7 +601,7 @@ fun SubCategoryHeader(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = dimAlpha }
+                .graphicsLayer { alpha = dimAlpha() }
                 .padding(top = AREA_SECTION_TOP, bottom = ThingsSpacing.S_PLUS)
         ) {
             Text(
@@ -619,7 +620,7 @@ fun SubCategoryHeader(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = dimAlpha }
+                .graphicsLayer { alpha = dimAlpha() }
                 .padding(top = AREA_SECTION_TOP, bottom = ThingsSpacing.S_PLUS)
         ) {
             Text(
@@ -638,7 +639,7 @@ fun SubCategoryHeader(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = dimAlpha }
+                .graphicsLayer { alpha = dimAlpha() }
                 .padding(top = AREA_GROUP_TOP, bottom = ThingsSpacing.XS_PLUS)
         ) {
             Row(
@@ -681,7 +682,7 @@ fun SubCategoryHeader(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = dimAlpha }
+                .graphicsLayer { alpha = dimAlpha() }
                 .padding(top = AREA_GROUP_TOP, bottom = ThingsSpacing.XS_PLUS)
         ) {
             Row(
@@ -722,7 +723,7 @@ fun SubCategoryHeader(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = dimAlpha }
+                .graphicsLayer { alpha = dimAlpha() }
                 .padding(start = MaterialTheme.dimens.taskRowStartPadding, top = ThingsSpacing.L_PLUS, bottom = ThingsSpacing.M)
         ) {
             Text(
@@ -746,7 +747,7 @@ fun SubCategoryHeader(
     } else {
         Column(
             modifier = modifier
-                .graphicsLayer { alpha = dimAlpha }
+                .graphicsLayer { alpha = dimAlpha() }
         ) {
             // Свободное пространство сверху увеличено на 16.dp по запросу пользователя.
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.eveningSectionSpacing + ThingsSpacing.L))

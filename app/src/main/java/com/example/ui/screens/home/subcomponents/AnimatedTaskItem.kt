@@ -123,7 +123,12 @@ private const val DELETE_ANIMATION_DELAY_MS = 300L
 fun AnimatedTaskItem(
     taskWrapper: ItemWithChecklist,
     dragDropState: GenericDragDropState,
-    inlineExpandedTaskId: String?,
+    // Раскрыта ли эта задача. Остальное о редакторе — лямбдами: они читаются при отрисовке и жестах, и раскрытие
+    // одной задачи не пересобирает все строки списка (первый кадр раскрытия тянулся до 40+ мс)
+    isExpanded: Boolean,
+    editorOpen: () -> Boolean,
+    // Затенение строки (1 — без затенения), общее для списка
+    dimAlpha: (taskId: String) -> Float,
     textPrimaryColor: Color,
     textSecondaryColor: Color,
     dividerColor: Color,
@@ -180,8 +185,6 @@ fun AnimatedTaskItem(
     }
     val rowTask = dragAppearance?.first ?: taskWrapper.item
     val rowDateBadge = if (dragAppearance != null) dragAppearance.second else dateBadge
-    val isExpanded = inlineExpandedTaskId == task.id
-    val shouldDim = inlineExpandedTaskId != null && !isExpanded
 
     // Новая задача после сброса кнопки «+»: место под неё уже раздвинуто, и она раскрывается
     // из центра этого места. Строка сразу полной высоты — соседи второй раз не двигаются.
@@ -279,6 +282,7 @@ fun AnimatedTaskItem(
     // Держатель, а не состояние: его пишет раскладка и читает обработчик жеста, рекомпозиция не нужна.
     val rowCenter = remember(task.id) { RowCenter() }
     val currentIsExpanded by rememberUpdatedState(isExpanded)
+    val isDimmed = remember(editorOpen) { { editorOpen() && !currentIsExpanded } }
     val topLimitPx = WindowInsets.statusBars.getTop(density) + with(density) { EXPANDED_TOP_LIMIT.toPx() }
     val bottomReservePx = WindowInsets.navigationBars.getBottom(density) + with(density) {
         (MaterialTheme.dimens.floatingToolbarBottomPadding + MaterialTheme.dimens.floatingToolbarHeight +
@@ -400,10 +404,6 @@ fun AnimatedTaskItem(
         derivedStateOf { deletedTaskIds.contains(task.id) }
     }
 
-    val dimAlpha by animateFloatAsState(
-        targetValue = if (shouldDim) 0.3f else 1f,
-        label = "dimAlpha_${task.id}"
-    )
     val dragScale by animateFloatAsState(
         targetValue = if (isDragTask) 1.04f else 1.0f,
         label = "dragScale_${task.id}"
@@ -527,11 +527,11 @@ fun AnimatedTaskItem(
                         val revealScale = FAB_TAP_REVEAL_START_SCALE + (1f - FAB_TAP_REVEAL_START_SCALE) * r
                         scaleX = dragScale * revealScale
                         scaleY = dragScale * revealScale
-                        alpha = dimAlpha * (r * 2f).coerceAtMost(1f)
+                        alpha = dimAlpha(task.id) * (r * 2f).coerceAtMost(1f)
                     } else {
                         scaleX = dragScale * (0.3f + 0.7f * r)
                         scaleY = dragScale * r
-                        alpha = dimAlpha * (r * 3f).coerceAtMost(1f)
+                        alpha = dimAlpha(task.id) * (r * 3f).coerceAtMost(1f)
                     }
                 }
                 .progressPadding(
@@ -756,9 +756,9 @@ fun AnimatedTaskItem(
                             if (isSelectionMode) onEvent(ThingsCategoryListEvent.ExitSelectionMode)
                             else onEvent(ThingsCategoryListEvent.SwipeTaskRight(taskWrapper, rowCenter.value))
                         },
-                        enabled = inlineExpandedTaskId == null
-                                && dragDropState.draggedItemKey == null
+                        enabled = dragDropState.draggedItemKey == null
                                 && !task.id.startsWith("cal_"),
+                        allowSwipe = { !editorOpen() },
                         swipeRightPlain = isSelectionMode
                     ) {
                         TaskItemRow(
@@ -775,7 +775,7 @@ fun AnimatedTaskItem(
                             onClick = {
                                 if (isSelectionMode) {
                                     onToggleSelect()
-                                } else if (inlineExpandedTaskId != null) {
+                                } else if (editorOpen()) {
                                     editorOutsideTouch?.onCollapseRequested()
                                     view.hideSoftKeyboardNow()
                                     onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
@@ -792,7 +792,7 @@ fun AnimatedTaskItem(
                             dragOffsetY = 0f,
                             dragModifier = Modifier,
                             isFound = task.id == highlightedTaskId,
-                            isDimmed = shouldDim,
+                            isDimmed = isDimmed,
                             isBeingDeleted = isBeingDeleted,
                             isSelectionMode = isSelectionMode,
                             isSelected = isSelected,
