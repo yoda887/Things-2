@@ -144,4 +144,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // Имена функций интерфейса в трассе Perfetto — только «Things QA», в рабочей сборке их нет
+    "qaImplementation"(libs.androidx.compose.runtime.tracing)
+    "qaImplementation"(libs.androidx.tracing.perfetto.binary)
 }
