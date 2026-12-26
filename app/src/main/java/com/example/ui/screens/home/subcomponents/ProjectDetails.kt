@@ -55,7 +55,6 @@ import com.example.ui.screens.home.inlineeditor.dialogs.ThingsTagDialog
 import com.example.ui.screens.home.inlineeditor.dialogs.ThingsWhenDialog
 import com.example.ui.screens.home.inlineeditor.utils.formatStartDateLabel
 import com.example.ui.screens.home.inlineeditor.utils.isTodayDateOrPast
-import com.example.ui.screens.home.inlineeditor.utils.relativeDueText
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ThingsIconSize
 import com.example.ui.theme.ThingsMotion

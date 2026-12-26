@@ -624,7 +624,7 @@ fun TaskItemRow(
                             }
                         }
 
-                        // Позже, чем через месяц, — датой, ближе — днями (listDueText)
+                        // Ближайшие две недели — днями, дальше — датой или годом (listDueText)
                         val relativeText = com.example.ui.screens.home.inlineeditor.utils.listDueText(taskDue)
 
                         val isOverdueOrToday = delta <= 0

@@ -252,7 +252,7 @@ fun ProjectItemRow(
                     tint = dueColor,
                     modifier = Modifier.size(NOTES_ICON_SIZE)
                 )
-                // Срок текстом, как у задачи: позже, чем через месяц, — датой, ближе — днями
+                // Срок текстом, как у задачи: ближайшие две недели — днями, дальше — датой или годом
                 Spacer(modifier = Modifier.width(com.example.ui.theme.ThingsSpacing.XS))
                 Text(
                     text = com.example.ui.screens.home.inlineeditor.utils.listDueText(projectDue),

@@ -169,14 +169,15 @@
     <string name="ui_tags_e_g_work_home">Теги (наприклад, Робота, Дім)</string>
     <string name="ui_tasks">ЗАВДАННЯ</string>
     <string name="ui_when">Коли?</string>
-    <string name="due_overdue">протерміновано</string>
     <string name="due_today">сьогодні</string>
-    <string name="due_tomorrow">завтра</string>
-    <plurals name="due_in_days">
-        <item quantity="one">через %d день</item>
-        <item quantity="few">через %d дні</item>
-        <item quantity="many">через %d днів</item>
-        <item quantity="other">через %d дня</item>
+    <!-- Дедлайн в списке — коротко -->
+    <string name="due_list_days_left">залиш. %1$d дн.</string>
+    <string name="due_list_days_ago">%1$d дн. тому</string>
+    <plurals name="due_days_ago">
+        <item quantity="one">%d день тому</item>
+        <item quantity="few">%d дні тому</item>
+        <item quantity="many">%d днів тому</item>
+        <item quantity="other">%d дня тому</item>
     </plurals>
     <plurals name="due_days_left">
         <item quantity="one">залишився %d день</item>

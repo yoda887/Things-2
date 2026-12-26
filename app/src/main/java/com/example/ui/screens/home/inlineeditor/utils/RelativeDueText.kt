@@ -5,62 +5,60 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.R
 
-/** Срок относительно сегодня на языке системы: «просрочено», «сегодня», «завтра», «через N дней». */
-@Composable
-fun relativeDueText(deltaDays: Int): String = when {
-    deltaDays < 0 -> stringResource(R.string.due_overdue)
-    deltaDays == 0 -> stringResource(R.string.due_today)
-    deltaDays == 1 -> stringResource(R.string.due_tomorrow)
-    else -> pluralStringResource(R.plurals.due_in_days, deltaDays, deltaDays)
-}
-
 /**
- * Дедлайн на карточке в списке, как в Things: позже, чем через месяц (после того же дня следующего месяца), — датой,
- * как даты в списках («5 груд.»; другой год — с годом); дальше пяти месяцев — только год; ближе — относительно
- * сегодня ([relativeDueText]).
+ * Дедлайн на карточке в списке, как в Things: просроченный — «5 дн. тому», сегодня, до двух недель — «залиш. 8 дн.»,
+ * дальше — датой без года («11 січ.»), далёкий дедлайн следующих лет — только годом ([DueLabels]).
  */
 @Composable
 fun listDueText(dueDate: Long): String {
-    val zone = java.time.ZoneId.systemDefault()
-    val today = java.time.LocalDate.now(zone)
-    val due = java.time.Instant.ofEpochMilli(dueDate).atZone(zone).toLocalDate()
+    val today = java.time.LocalDate.now()
+    val due = dueDay(dueDate)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, due).toInt()
     return when {
+        days < 0 -> stringResource(R.string.due_list_days_ago, -days)
+        days == 0 -> stringResource(R.string.due_today)
         DueLabels.showsYearOnly(today, due) -> due.year.toString()
         DueLabels.showsDate(today, due) ->
-            DueLabels.dateText(due, today, com.example.ui.components.LocalDatesWithMonthName.current, java.util.Locale.getDefault())
-        else -> relativeDueText(java.time.temporal.ChronoUnit.DAYS.between(today, due).toInt())
+            DueLabels.dateText(due, com.example.ui.components.LocalDatesWithMonthName.current, java.util.Locale.getDefault())
+        else -> stringResource(R.string.due_list_days_left, days)
     }
 }
 
 /**
  * Сколько осталось до дедлайна — в раскрытой задаче и свойствах проекта, как в Things («40 days left»):
- * «залишилося 40 днів»; сегодня, завтра и просроченный — как [relativeDueText].
+ * «залишилося 40 днів», «сьогодні», просроченный — «5 днів тому».
  */
 @Composable
 fun editorDueRelativeText(dueDate: Long): String {
-    val zone = java.time.ZoneId.systemDefault()
-    val days = java.time.temporal.ChronoUnit.DAYS.between(
-        java.time.LocalDate.now(zone), java.time.Instant.ofEpochMilli(dueDate).atZone(zone).toLocalDate()
-    ).toInt()
-    return if (days <= 1) relativeDueText(days) else pluralStringResource(R.plurals.due_days_left, days, days)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), dueDay(dueDate)).toInt()
+    return when {
+        days < 0 -> pluralStringResource(R.plurals.due_days_ago, -days, -days)
+        days == 0 -> stringResource(R.string.due_today)
+        else -> pluralStringResource(R.plurals.due_days_left, days, days)
+    }
 }
+
+private fun dueDay(dueDate: Long): java.time.LocalDate =
+    java.time.Instant.ofEpochMilli(dueDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
 
 /** Дата дедлайна в раскрытой задаче и свойствах проекта ([DueLabels.editorDateText]) */
 fun editorDueDateText(dueDate: Long): String {
-    val zone = java.time.ZoneId.systemDefault()
-    return DueLabels.editorDateText(
-        java.time.Instant.ofEpochMilli(dueDate).atZone(zone).toLocalDate(), java.time.LocalDate.now(zone), java.util.Locale.getDefault()
-    )
+    return DueLabels.editorDateText(dueDay(dueDate), java.time.LocalDate.now(), java.util.Locale.getDefault())
 }
 
 /** Правило подписи дедлайна в списках. Закреплено тестами DueLabelsTest. */
 object DueLabels {
 
-    /** Датой — дедлайн позже того же дня следующего месяца; до него включительно — днями */
-    fun showsDate(today: java.time.LocalDate, due: java.time.LocalDate): Boolean = due.isAfter(today.plusMonths(1))
+    /** Датой — дедлайн дальше двух недель; до 14-го дня включительно — днями */
+    fun showsDate(today: java.time.LocalDate, due: java.time.LocalDate): Boolean = due.isAfter(today.plusDays(DAYS_LEFT_LIMIT))
 
-    /** Только год — дедлайн позже того же дня через пять месяцев, как в Things */
-    fun showsYearOnly(today: java.time.LocalDate, due: java.time.LocalDate): Boolean = due.isAfter(today.plusMonths(YEAR_ONLY_MONTHS))
+    /**
+     * Только год, как в Things: от сегодня отсчитываются три месяца, до конца этого месяца — ещё датой, с 1-го числа
+     * следующего — годом (27 декабря: 31 марта — «31.3.», 1 апреля — «2027»). Дедлайн этого года — всегда датой:
+     * по одному текущему году не понять, когда срок.
+     */
+    fun showsYearOnly(today: java.time.LocalDate, due: java.time.LocalDate): Boolean =
+        due.year > today.year && java.time.YearMonth.from(due) > java.time.YearMonth.from(today).plusMonths(DATE_MONTHS)
 
     /**
      * Дата в раскрытой задаче и свойствах проекта, как в Things: в этом году — с днём недели «Чт 10 груд.»,
@@ -72,19 +70,12 @@ object DueLabels {
         return java.text.SimpleDateFormat(pattern, locale).format(date).replaceFirstChar { it.titlecase(locale) }
     }
 
-    /** Дальше стольких месяцев дедлайн в списке — только годом */
-    private const val YEAR_ONLY_MONTHS = 5L
+    private const val DAYS_LEFT_LIMIT = 14L
+    private const val DATE_MONTHS = 3L
 
-    /** «5 груд.» или цифрами «5.12.», как даты в списках (настройка [monthName]); другой год — с годом */
-    fun dateText(due: java.time.LocalDate, today: java.time.LocalDate, monthName: Boolean, locale: java.util.Locale): String {
-        val sameYear = due.year == today.year
-        val pattern = when {
-            monthName && sameYear -> "d MMM"
-            monthName -> "d MMM yyyy"
-            sameYear -> "d.M."
-            else -> "d.M.yy"
-        }
+    /** «5 груд.» или цифрами «5.12.», как даты в списках (настройка [monthName]). Без года — и для следующего, как в Things */
+    fun dateText(due: java.time.LocalDate, monthName: Boolean, locale: java.util.Locale): String {
         val date = java.util.Date.from(due.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant())
-        return java.text.SimpleDateFormat(pattern, locale).format(date)
+        return java.text.SimpleDateFormat(if (monthName) "d MMM" else "d.M.", locale).format(date)
     }
 }
