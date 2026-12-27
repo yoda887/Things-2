@@ -867,7 +867,7 @@ fun ThingsHomePanel(
                     // «N пізніших проєктів» — значок «Усі проєкти» (стопка проектов) серым; нажатие — «Пізніші проєкти»
                     Row(
                         modifier = Modifier
-                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(homeChange)))
+                            .then(listItemMotion(if (dragDropState.draggedItemKey != null) ThingsListMotion.dragPlacement else ThingsListMotion.shift(homeChange, HOME_ROW_PLACEMENT)))
                             .fillMaxWidth()
                             .height(MaterialTheme.dimens.homeRowHeight)
                             .clip(ThingsTheme.shapes.chipShape)
