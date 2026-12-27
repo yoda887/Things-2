@@ -412,9 +412,11 @@ fun AnimatedTaskItem(
     )
     // Высота тени тоже читается только при отрисовке слоя (см. graphicsLayer карточки ниже).
     val dragElevationState = animateDpAsState(
-        targetValue = if (isDragTask || showEditor) ThingsElevation.CARD else ThingsElevation.NONE,
+        // У уходящей из списка тень спадает до того, как строка начнёт гаснуть: сквозь неё она видна серой рамкой
+        targetValue = if (isDragTask || (showEditor && !leavingFromEditor)) ThingsElevation.CARD else ThingsElevation.NONE,
         animationSpec = tween(
-            durationMillis = com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS.toInt(),
+            durationMillis = if (leavingFromEditor) ThingsMotion.BASE
+            else com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS.toInt(),
             easing = FastOutSlowInEasing
         ),
         label = "dragElev_${task.id}"

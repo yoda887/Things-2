@@ -1030,14 +1030,32 @@ fun ThingsCategoryListPanel(
     val rowDimAlpha: (String) -> Float = remember { { id -> if (id == lastExpandedId.value) 1f else globalDimAlpha } }
 
     var isTransitionActive by remember { mutableStateOf(false) }
+    // Строка ушла из списка в своём редакторе: гаснет и отдаёт место соседям (EditorLeave.kt)
+    val rowLeave = remember { Animatable(0f) }
 
     LaunchedEffect(inlineExpandedTaskId) {
         isTransitionActive = true
-        kotlinx.coroutines.delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
+        rowLeave.snapTo(0f)
+        val leavingId = if (inlineExpandedTaskId == null) frozenEdited?.item?.id else null
+        if (leavingId != null && !leavesSectionEmpty(currentFlattened, leavingId)) {
+            // Соседи поднимаются, когда карточка ещё досжимается: после её остановки список на миг замирал бы
+            delay(ThingsMotion.BASE.toLong())
+            rowLeave.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(ThingsMotion.SLOW, easing = androidx.compose.animation.core.LinearEasing)
+            )
+            frozenEdited = null
+            frozenRule = null
+            localTasksList = currentDisplayTasks
+            isTransitionActive = false
+            return@LaunchedEffect
+        }
+        delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
         isTransitionActive = false
-        // Ушедшая из списка задача сжалась до строки — теперь гаснет, как любая ушедшая строка. Сначала нижний отступ
+        // Вместе с задачей уходит заголовок её раздела: карточка сжалась до строки — теперь они гаснут разом, как любые
+        // ушедшие строки. Сначала нижний отступ
         // возвращается к обычной высоте и проходит раскладка: по ней ListShrinkFiller считает, чего не хватит списку
-        if (inlineExpandedTaskId == null && frozenEdited != null) {
+        if (leavingId != null) {
             snapshotFlow { bottomSpacerHeightPx }.first { it == collapsedSpacerHeightPx }
             repeat(2) { withFrameNanos { } }
             frozenEdited = null
@@ -1435,12 +1453,13 @@ fun ThingsCategoryListPanel(
                                 ) else androidx.compose.animation.core.tween(ThingsMotion.BASE),
                                 label = "inboxGhostAlpha"
                             )
+                            val isLeavingRow = inlineExpandedTaskId == null && frozenEdited?.item?.id == item.item.id
                             // Движение строки — на обёртке: его смена в начале и конце раскрытия не пересобирает саму строку.
                             // Порядок отрисовки тоже здесь: поднятая и раскрытая карточки лежат над соседями
                             Box(
                                 (if (dragDropState.draggedItemKey == item.item.id) Modifier else listItemMotion(
                                     // Новая задача после сброса «+» раскрывается из центра сама (AnimatedTaskItem)
-                                    placement = if (isTransitionActive && item.item.id == collapsingTaskId) {
+                                    placement = if (isTransitionActive && item.item.id == collapsingTaskId && !isLeavingRow) {
                                         com.example.ui.theme.ThingsListMotion.placement
                                     } else placementSpec,
                                     fadeIn = if (fabDrag?.freshTaskId == item.item.id) null else com.example.ui.theme.ThingsListMotion.fadeIn
@@ -1450,7 +1469,7 @@ fun ThingsCategoryListPanel(
                                         lastExpandedId.value -> 1f
                                         else -> 0f
                                     }
-                                )
+                                ).then(if (isLeavingRow) Modifier.leavingRow { rowLeave.value } else Modifier)
                             ) {
                             AnimatedTaskItem(
                                 taskWrapper = liveItem,
@@ -1461,7 +1480,7 @@ fun ThingsCategoryListPanel(
                                 else null,
                                 dragDropState = dragDropState,
                                 isExpanded = inlineExpandedTaskId == item.item.id,
-                                leavingFromEditor = inlineExpandedTaskId == null && frozenEdited?.item?.id == item.item.id,
+                                leavingFromEditor = isLeavingRow,
                                 editorOpen = editorOpen,
                                 dimAlpha = rowDimAlpha,
                                 editorOutsideTouch = editorOutsideTouch,
