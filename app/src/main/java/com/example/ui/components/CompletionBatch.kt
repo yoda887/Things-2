@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.ui.theme.ThingsMotion
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +28,41 @@ class CompletionBatch(private val scope: CoroutineScope) {
 
     /** Отметку сняли до конца паузы — задача остаётся в списке. */
     fun remove(id: String) {
+        completing.remove(id)
         if (pending.remove(id) != null && pending.isEmpty()) timer?.cancel()
+    }
+
+    private val completing = mutableStateListOf<String>()
+
+    /** Завершается вместе с другими выбранными — на строке уже стоит галочка ([complete]) */
+    fun isCompleting(id: String): Boolean = id in completing
+
+    /**
+     * «Завершить» для выбранных [ids]: [action] — после той же паузы, что у чекбокса, одной записью на всех. Получает
+     * задачи, с которых галочку за это время не сняли
+     */
+    fun complete(ids: Collection<String>, action: (Set<String>) -> Unit) {
+        completing.addAll(ids)
+        scope.launch {
+            delay(ThingsMotion.LONG.toLong())
+            val left = ids.filterTo(HashSet()) { it in completing }
+            completing.removeAll(left)
+            action(left)
+        }
+    }
+
+    private val deleting = mutableStateListOf<String>()
+
+    /** Удаляется вместе с другими выбранными — строка уже серая ([delete]) */
+    fun isDeleting(id: String): Boolean = id in deleting
+
+    /** Удаление выбранных [ids]: как и одиночное, [action] — после паузы, пока строки видны серыми */
+    fun delete(ids: Collection<String>, action: () -> Unit) {
+        deleting.addAll(ids)
+        scope.launch {
+            delay(ThingsMotion.LONG.toLong())
+            action()
+        }
     }
 
     private fun restart() {

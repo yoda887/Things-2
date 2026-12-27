@@ -125,6 +125,14 @@ fun TaskItemRow(
     // Несколько быстрых отметок уходят группой (CompletionBatch экрана)
     val completionBatch = com.example.ui.components.LocalCompletionBatch.current
 
+    // «Завершить» для выбранных: галочка — сразу, задача уходит после паузы
+    val isBatchCompleting = completionBatch?.isCompleting(task.id) == true
+    LaunchedEffect(isBatchCompleting) {
+        if (isBatchCompleting) localCompleted = true
+        // Шаблон повтора остаётся в списке: выполнилась копия, галочка с него снимается
+        else if (task.isRepeatTemplate) localCompleted = task.isCompleted
+    }
+
     var localDeleted by remember { mutableStateOf(false) }
     LaunchedEffect(isBeingDeleted) {
         if (isBeingDeleted) {

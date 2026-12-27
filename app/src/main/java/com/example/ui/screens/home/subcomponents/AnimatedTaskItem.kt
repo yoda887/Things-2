@@ -402,8 +402,9 @@ fun AnimatedTaskItem(
         }
     }
 
+    val completionBatch = com.example.ui.components.LocalCompletionBatch.current
     val isBeingDeleted by remember(task.id) {
-        derivedStateOf { deletedTaskIds.contains(task.id) }
+        derivedStateOf { deletedTaskIds.contains(task.id) || completionBatch?.isDeleting(task.id) == true }
     }
 
     val dragScale by animateFloatAsState(

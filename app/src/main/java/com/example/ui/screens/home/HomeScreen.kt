@@ -720,6 +720,7 @@ fun ThingsHomeScreen(viewModel: ThingsViewModel = hiltViewModel()) {
                                 state = screenState,
                                 allTasks = allTasksRaw,
                                 untitledTaskTitle = untitledTaskTitle,
+                                completionBatch = completionBatch,
                                 screen = object : CategoryListScreenActions {
                                     override fun openProject(project: Item) {
                                         selectedProject = project

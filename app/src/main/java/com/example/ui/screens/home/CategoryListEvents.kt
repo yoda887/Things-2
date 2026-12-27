@@ -42,6 +42,7 @@ interface CategoryListScreenActions {
  * @param state состояние экрана на момент события (выбранные и показанные задачи)
  * @param allTasks все задачи — по ним ищутся копии и шаблоны повторов
  * @param untitledTaskTitle название задачи, сохранённой без названия
+ * @param completionBatch пауза перед завершением и удалением выбранных
  */
 fun handleCategoryListEvent(
     event: ThingsCategoryListEvent,
@@ -50,6 +51,7 @@ fun handleCategoryListEvent(
     state: ThingsCategoryListState,
     allTasks: List<ItemWithChecklist>,
     untitledTaskTitle: String,
+    completionBatch: com.example.ui.components.CompletionBatch,
     screen: CategoryListScreenActions
 ) {
     // Пакетное действие над выбранными задачами; после него режим выбора закрывается
@@ -222,14 +224,19 @@ fun handleCategoryListEvent(
         // Среди выбранного могут быть проекты (строки смешанных списков) — к ним свои правила ([MixedSelection])
         is ThingsCategoryListEvent.BatchCompleteTasks -> batch { selected ->
             val parts = com.example.domain.edits.MixedSelection.split(selected)
-            viewModel.batchSetCompleted(parts.tasks, event.completed)
-            if (event.completed) parts.projects.forEach { viewModel.completeProject(it, event.cancelOpenTasks) }
+            if (!event.completed) viewModel.batchSetCompleted(parts.tasks, false)
+            else completionBatch.complete(parts.tasks.map { it.item.id }) { left ->
+                viewModel.batchSetCompleted(parts.tasks.filter { it.item.id in left }, true)
+                parts.projects.forEach { viewModel.completeProject(it, event.cancelOpenTasks) }
+            }
         }
         ThingsCategoryListEvent.BatchDeleteTasks -> batchWithHeadings { headings, selected ->
             val parts = com.example.domain.edits.MixedSelection.split(selected)
-            viewModel.deleteHeadings(headings.headings)
-            parts.projects.forEach { viewModel.deleteProject(it) }
-            viewModel.deleteTasks(parts.tasks.map { it.item })
+            completionBatch.delete(parts.tasks.map { it.item.id }) {
+                viewModel.deleteHeadings(headings.headings)
+                parts.projects.forEach { viewModel.deleteProject(it) }
+                viewModel.deleteTasks(parts.tasks.map { it.item })
+            }
         }
         // Как в Things: выбор остаётся (выбраны те же оригиналы), копии задач — группой над верхней выбранной
         ThingsCategoryListEvent.BatchDuplicateTasks -> batchWithHeadings(exitSelection = false) { headings, selected ->
