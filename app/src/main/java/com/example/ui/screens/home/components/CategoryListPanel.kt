@@ -2291,6 +2291,8 @@ fun ThingsCategoryListPanel(
             onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
             coroutineScope.launch {
                 kotlinx.coroutines.delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
+                // Пока идёт сворачивание, сдвиг строк выключен — копия, успевшая раньше его конца, раздвинула бы их рывком
+                snapshotFlow { isTransitionActive }.first { !it }
                 currentAllTasks.firstOrNull { it.item.id == taskId }?.let { onEvent(ThingsCategoryListEvent.DuplicateTask(it)) }
             }
         },
