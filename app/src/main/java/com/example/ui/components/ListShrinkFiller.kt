@@ -43,14 +43,14 @@ class ListShrinkFiller internal constructor() {
 
 /**
  * [keys] — ключи строк списка, которые могут исчезнуть (без постоянных строк над и под ними). Сравнивается с
- * прошлой композицией: убранные видимые строки и есть то, на что список укоротится. [durationMillis] — за сколько
- * поднимаются соседи ушедших строк.
+ * прошлой композицией: убранные видимые строки и есть то, на что список укоротится. [delayMillis] — когда трогаются
+ * соседи ушедших строк.
  */
 @Composable
 fun rememberListShrinkFiller(
     state: LazyListState,
     keys: List<Any>,
-    durationMillis: Int = ThingsMotion.SLOW
+    delayMillis: Int = ThingsListMotion.LEAVE_DELAY_MS
 ): ListShrinkFiller {
     val filler = remember { ListShrinkFiller() }
     val current = keys.toHashSet()
@@ -75,7 +75,7 @@ fun rememberListShrinkFiller(
         try {
             state.scroll {
                 var passed = 0f
-                animate(0f, total, animationSpec = tween(durationMillis, easing = ThingsListMotion.leaveEasing)) { value, _ ->
+                animate(0f, total, animationSpec = tween(ThingsMotion.STANDARD, delayMillis, easing = ThingsListMotion.leaveEasing)) { value, _ ->
                     scrollBy(passed - value)
                     passed = value
                     filler.heightPx = (total - value).roundToInt()

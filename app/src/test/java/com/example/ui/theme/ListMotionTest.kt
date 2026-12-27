@@ -2,6 +2,8 @@ package com.example.ui.theme
 
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.ui.unit.IntOffset
+import com.example.ui.screens.home.components.leaveAlpha
+import com.example.ui.screens.home.components.leaveGone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,11 +20,17 @@ class ListMotionTest {
     }
 
     @Test
-    fun leavingRowFadesWhileNeighboursRise() {
+    fun neighboursRiseWhenLeavingRowHasFaded() {
         val fade = ThingsListMotion.fadeOut as TweenSpec<Float>
         val rise = ThingsListMotion.shift(ListChange.LEFT) as TweenSpec<IntOffset>
-        assertEquals(ThingsMotion.SLOW, fade.durationMillis)
-        assertEquals(fade.durationMillis, rise.durationMillis)
+        assertEquals(ThingsListMotion.LEAVE_MS, rise.delay + rise.durationMillis)
+        // Соседи не наезжают на видимую строку: когда она погасла, они прошли меньше десятой части пути
+        val passed = (fade.durationMillis - rise.delay).toFloat() / rise.durationMillis
+        assertTrue(ThingsListMotion.leaveEasing.transform(passed) < 0.1f)
+        // Уход из редактора — в том же темпе
+        assertEquals(0f, leaveAlpha(fade.durationMillis.toFloat() / ThingsListMotion.LEAVE_MS), 0.001f)
+        assertEquals(0f, leaveGone(rise.delay.toFloat() / ThingsListMotion.LEAVE_MS), 0.001f)
+        assertEquals(1f, leaveGone(1f), 0.001f)
         // Надпись «пусто» — только после того, как строка погасла
         assertEquals(fade.durationMillis, (ThingsListMotion.fadeInAfterExit as TweenSpec<Float>).delay)
         // Свёрнутая область — в темпе очереди проектов (cascadeFade)

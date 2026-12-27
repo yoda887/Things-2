@@ -1075,16 +1075,16 @@ fun ThingsCategoryListPanel(
         isTransitionActive = true
         if (inlineExpandedTaskId == null) {
             rowLeave.snapTo(0f)
-            // Соседи поднимаются, когда карточка ещё досжимается: после её остановки список на миг замирал бы
-            delay(ThingsMotion.BASE.toLong())
+            // Строка гаснет, пока карточка досжимается, а соседи трогаются с её остановкой — иначе список на миг замирал бы
+            delay(ThingsMotion.FAST.toLong())
             // Правка могла ещё не дойти до списка — ждём её до конца сворачивания
-            kotlinx.coroutines.withTimeoutOrNull(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS - ThingsMotion.BASE) {
+            kotlinx.coroutines.withTimeoutOrNull(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS - ThingsMotion.FAST) {
                 snapshotFlow { currentLeavingKeys }.first { it.isNotEmpty() }
             }
             if (currentLeavingKeys.isNotEmpty()) {
                 rowLeave.animateTo(
                     1f,
-                    androidx.compose.animation.core.tween(ThingsMotion.SLOW, easing = androidx.compose.animation.core.LinearEasing)
+                    androidx.compose.animation.core.tween(com.example.ui.theme.ThingsListMotion.LEAVE_MS, easing = androidx.compose.animation.core.LinearEasing)
                 )
                 editedFaded = true
             }

@@ -738,7 +738,7 @@ fun ThingsHomePanel(
         val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(
             lazyListState,
             displayedTree.map { it.key },
-            if (cascadeAreaId != null) ThingsMotion.STANDARD else ThingsMotion.SLOW
+            if (cascadeAreaId != null) 0 else ThingsListMotion.LEAVE_DELAY_MS
         )
         // Ушли строки (проект выполнен, удалён) — соседи поднимаются, пока те гаснут; свёрнутая и раскрытая область — в темпе очереди
         val homeChange = com.example.ui.theme.rememberListChange(displayedTree.map { it.key })
