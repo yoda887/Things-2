@@ -160,6 +160,8 @@ fun AnimatedTaskItem(
     selectedTaskIds: Set<String> = emptySet(),
     onExitSelectionMode: () -> Unit = {},
     dateBadge: String? = null,
+    // Ушла из списка в своём редакторе и сжимается перед уходом
+    leavingFromEditor: Boolean = false,
     editorOutsideTouch: EditorOutsideTouch? = null,
     editorLiveFields: com.example.ui.screens.home.inlineeditor.utils.EditorLiveFields? = null,
     // Перетаскивание в днях «Планов» — общий порядок задач и проектов дня
@@ -799,6 +801,7 @@ fun AnimatedTaskItem(
                             isDragSelecting = isDragSelecting,
                             onToggleSelect = onToggleSelect,
                             screen = screen,
+                            showCompletionFill = !leavingFromEditor,
                             dateBadge = rowDateBadge
                         )
                     }

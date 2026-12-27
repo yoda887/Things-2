@@ -516,7 +516,7 @@ fun InlineChecklistPanel(
                             tween(CHECKLIST_DELETE_COLLAPSE_MS, easing = FastOutSlowInEasing),
                             shrinkTowards = Alignment.Top
                         ) +
-                            fadeOut(com.example.ui.theme.ThingsListMotion.fadeOut)
+                            fadeOut(tween(com.example.ui.theme.ThingsMotion.MEDIUM))
                     ) {
                         Column(modifier = Modifier.padding(start = highlightMargin, end = clipEnd)) {
                             Row(

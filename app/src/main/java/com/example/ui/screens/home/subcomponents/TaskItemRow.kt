@@ -111,6 +111,8 @@ fun TaskItemRow(
     showMetaIcons: Boolean = true,
     // Дата старта (плашка, звезда, луна, день повтора шаблона); в быстром поиске её нет
     showStartDate: Boolean = true,
+    // Серая подложка выполненной; у строки, уходящей из редактора, её нет: там её не было, и она мигала бы на кадр
+    showCompletionFill: Boolean = true,
     // Форма и поля строки; в быстром поиске — капсула и поля строк поиска, как у проектов и подзаголовков
     rowShape: androidx.compose.ui.graphics.Shape = ThingsTheme.shapes.rowShape,
     startPadding: androidx.compose.ui.unit.Dp = androidx.compose.material3.MaterialTheme.dimens.taskRowStartPadding,
@@ -253,7 +255,7 @@ fun TaskItemRow(
             .foundHighlight(found, rowShape)
             .clip(rowShape)
             .drawBehind {
-                if (localCompleted && completionFillProgress > 0f && !isSearchLogbookStyle) {
+                if (showCompletionFill && localCompleted && completionFillProgress > 0f && !isSearchLogbookStyle) {
                     val centerX = (ROW_CHECKBOX_COLUMN_START + leftColumnWidth / 2f).toPx()
                     val centerY = size.height / 2f
                     val maxRadius = kotlin.math.hypot(size.width - centerX, centerY)

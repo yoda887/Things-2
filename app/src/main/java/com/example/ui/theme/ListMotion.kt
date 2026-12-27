@@ -31,17 +31,22 @@ object ThingsListMotion {
 
     /**
      * Строка ушла из списка (выполнение, удаление, смена даты, перенос в другой список) — соседи поднимаются
-     * с медленным стартом: с резким они за 100 мс закрывали гаснущую строку, и она будто пропадала.
+     * с медленным стартом: с резким они за 100 мс закрывали гаснущую строку, и она будто пропадала. Долго, вместе с
+     * [fadeOut]: за 250–300 мс выполненную задачу не успевали увидеть
      */
     val leaveEasing: Easing = FastOutSlowInEasing
 
     /** Сдвиг соседей ушедшей строки — см. [leaveEasing] */
-    val leavePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
+    val leavePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.SLOW, easing = leaveEasing)
+
+    /** Область свернулась: сосед поднимается за то же время, на которое рассчитана очередь [cascadeFade] */
+    val collapsePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
 
     /** Сдвиг строк по тому, что изменилось в списке; [other] — если строки не ушли */
     fun shift(change: ListChange, other: FiniteAnimationSpec<IntOffset> = placement): FiniteAnimationSpec<IntOffset> =
         when (change) {
             ListChange.LEFT -> leavePlacement
+            ListChange.COLLAPSED -> collapsePlacement
             ListChange.OTHER -> other
         }
 
@@ -58,14 +63,14 @@ object ThingsListMotion {
     /** Строка проявляется — за то же время, что соседи раздвигаются */
     val fadeIn: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD)
 
-    /** Строка уходит из списка — гаснет заметно, не пропадает: 150 мс на телефоне читались как исчезновение */
-    val fadeOut: FiniteAnimationSpec<Float> = tween(ThingsMotion.MEDIUM)
+    /** Строка уходит из списка — гаснет равномерно, пока соседи поднимаются ([leavePlacement]) */
+    val fadeOut: FiniteAnimationSpec<Float> = tween(ThingsMotion.SLOW, easing = LinearEasing)
 
     /**
      * То, что встаёт на место ушедших строк (надпись «пусто»), проявляется, когда они уже погасли, —
      * не поверх них
      */
-    val fadeInAfterExit: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD, delayMillis = ThingsMotion.MEDIUM)
+    val fadeInAfterExit: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD, delayMillis = ThingsMotion.SLOW)
 
     /**
      * Строка [step] из [steps] одинаковых строк, которые закрывает поднимающийся сосед (сворачивание области: нижняя —
@@ -78,7 +83,7 @@ object ThingsListMotion {
         return tween(durationMillis = (end - start).coerceAtLeast(ThingsMotion.FAST), delayMillis = start, easing = LinearEasing)
     }
 
-    /** Через сколько мс после начала сдвига [leavePlacement] строки проходят долю [fraction] пути */
+    /** Через сколько мс после начала сдвига [collapsePlacement] строки проходят долю [fraction] пути */
     internal fun shiftTimeAt(fraction: Float): Int {
         if (fraction <= 0f) return 0
         if (fraction >= 1f) return ThingsMotion.STANDARD
@@ -106,6 +111,8 @@ fun LazyItemScope.listItemMotion(
 enum class ListChange {
     /** Строки только ушли (выполнены, удалены, перенесены в другой список) */
     LEFT,
+    /** Строки ушли, потому что область главного экрана свернули; [listChange] этого не различает — решает экран */
+    COLLAPSED,
     /** Остальное: строка переехала внутри списка, строки добавились или ничего не сдвинулось */
     OTHER
 }

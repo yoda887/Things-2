@@ -271,10 +271,12 @@ fun ThingsCategoryListPanel(
     fun layoutOf(fresh: List<ItemWithChecklist>): List<ItemWithChecklist> {
         val frozen = frozenEdited ?: return fresh
         val freshIndex = fresh.indexOfFirst { it.item.id == frozen.item.id }
-        // Задачу удалили — уходит сразу
-        if (freshIndex == -1) return fresh
-        val others = fresh.filterIndexed { index, _ -> index != freshIndex }
         val oldIndex = localTasksList.indexOfFirst { it.item.id == frozen.item.id }
+        // Задачу удалили или она уже стоит под плашкой «Входящих» — уходит сразу. Ушла в другой список — держит
+        // место, пока сворачивается её карточка
+        if (freshIndex == -1 && (oldIndex == -1 || frozen.item.id in inboxGhostIds ||
+                currentAllTasks.none { it.item.id == frozen.item.id })) return fresh
+        val others = fresh.filterIndexed { index, _ -> index != freshIndex }
         val at = (if (oldIndex >= 0) oldIndex else freshIndex).coerceAtMost(others.size)
         return others.toMutableList().apply { add(at, frozen) }
     }
@@ -285,12 +287,14 @@ fun ThingsCategoryListPanel(
         previousExpandedId = inlineExpandedTaskId
         if (collapsedId != null && inlineExpandedTaskId == null) {
             collapsingTaskId = collapsedId
-            // Как в Things: снимок отпускается в самом начале сворачивания — карточка сжимается и одновременно
-            // едет на новое место, а ушедшая из списка задача сжимается и гаснет. Не ждём конца сворачивания:
-            // тогда задача переезжала или пропадала рывком уже после него
-            frozenEdited = null
-            frozenRule = null
-            localTasksList = currentDisplayTasks
+            // Как в Things: переехавшая внутри списка задача едет на новое место, пока сжимается, — снимок отпускается
+            // в самом начале сворачивания. Ушедшая из списка сначала сжимается до строки: уходящую строку LazyColumn
+            // рисует застывшей, и карточка гасла бы в полный размер под наехавшими соседями (отпускается ниже)
+            if (currentDisplayTasks.any { it.item.id == collapsedId }) {
+                frozenEdited = null
+                frozenRule = null
+            }
+            localTasksList = layoutOf(currentDisplayTasks)
         } else {
             collapsingTaskId = null
             freeze(inlineExpandedTaskId)
@@ -1031,6 +1035,15 @@ fun ThingsCategoryListPanel(
         isTransitionActive = true
         kotlinx.coroutines.delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
         isTransitionActive = false
+        // Ушедшая из списка задача сжалась до строки — теперь гаснет, как любая ушедшая строка. Сначала нижний отступ
+        // возвращается к обычной высоте и проходит раскладка: по ней ListShrinkFiller считает, чего не хватит списку
+        if (inlineExpandedTaskId == null && frozenEdited != null) {
+            snapshotFlow { bottomSpacerHeightPx }.first { it == collapsedSpacerHeightPx }
+            repeat(2) { withFrameNanos { } }
+            frozenEdited = null
+            frozenRule = null
+            localTasksList = currentDisplayTasks
+        }
     }
 
     // Строки ушли из списка — соседи поднимаются вместе с их угасанием, остальное (и переезд задачи) — пружина
@@ -1039,8 +1052,8 @@ fun ThingsCategoryListPanel(
     // приземление карточки (200 мс): мягкая пружина доезжает около 370 мс, и после резкого
     // отпускания был виден хвост чужой анимации — соседняя строка доползала уже после посадки
     val placementSpec: androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>? = when {
-        // Строки идут ровно за размером раскрываемой (сворачиваемой) карточки. Но если сворачиваемая задача ушла из
-        // списка, её место освобождается сразу — соседи поднимаются анимацией, пока она гаснет
+        // Строки идут ровно за размером раскрываемой (сворачиваемой) карточки. Но если сворачиваемую задачу удалили,
+        // её место освобождается сразу — соседи поднимаются анимацией, пока она гаснет
         isTransitionActive && localTasksList.any { it.item.id == collapsingTaskId } -> null
         isTransitionActive && collapsingTaskId == null -> null
         // Промежуток от нажатия на «+» растёт, продолжая прокрутку: строки под ним идут ровно за его высотой
@@ -1448,6 +1461,7 @@ fun ThingsCategoryListPanel(
                                 else null,
                                 dragDropState = dragDropState,
                                 isExpanded = inlineExpandedTaskId == item.item.id,
+                                leavingFromEditor = inlineExpandedTaskId == null && frozenEdited?.item?.id == item.item.id,
                                 editorOpen = editorOpen,
                                 dimAlpha = rowDimAlpha,
                                 editorOutsideTouch = editorOutsideTouch,

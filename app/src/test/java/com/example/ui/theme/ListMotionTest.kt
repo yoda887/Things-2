@@ -1,5 +1,7 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.ui.unit.IntOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +15,19 @@ class ListMotionTest {
         assertEquals(times.sorted(), times)
         // Мягкий старт: проекты гаснут по очереди, а не почти все разом
         assertTrue(ThingsListMotion.shiftTimeAt(0.85f) > 100)
+    }
+
+    @Test
+    fun leavingRowFadesWhileNeighboursRise() {
+        val fade = ThingsListMotion.fadeOut as TweenSpec<Float>
+        val rise = ThingsListMotion.shift(ListChange.LEFT) as TweenSpec<IntOffset>
+        assertEquals(ThingsMotion.SLOW, fade.durationMillis)
+        assertEquals(fade.durationMillis, rise.durationMillis)
+        // Надпись «пусто» — только после того, как строка погасла
+        assertEquals(fade.durationMillis, (ThingsListMotion.fadeInAfterExit as TweenSpec<Float>).delay)
+        // Свёрнутая область — в темпе очереди проектов (cascadeFade)
+        val collapse = ThingsListMotion.shift(ListChange.COLLAPSED) as TweenSpec<IntOffset>
+        assertEquals(ThingsListMotion.shiftTimeAt(1f), collapse.durationMillis)
     }
 
     @Test

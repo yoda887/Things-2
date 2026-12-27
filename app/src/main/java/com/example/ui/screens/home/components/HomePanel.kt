@@ -735,9 +735,16 @@ fun ThingsHomePanel(
         }
 
         // Свернули область в прокрученном до конца списке — он доезжает назад плавно, а не подскакивает (ListShrinkFiller)
-        val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(lazyListState, displayedTree.map { it.key })
-        // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются, пока те гаснут
+        val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(
+            lazyListState,
+            displayedTree.map { it.key },
+            if (cascadeAreaId != null) ThingsMotion.STANDARD else ThingsMotion.SLOW
+        )
+        // Ушли строки (проект выполнен, удалён) — соседи поднимаются, пока те гаснут; свёрнутая область — в темпе очереди
         val homeChange = com.example.ui.theme.rememberListChange(displayedTree.map { it.key })
+            .let {
+                if (it == com.example.ui.theme.ListChange.LEFT && cascadeAreaId != null) com.example.ui.theme.ListChange.COLLAPSED else it
+            }
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
