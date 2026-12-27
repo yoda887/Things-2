@@ -39,14 +39,14 @@ object ThingsListMotion {
     /** Сдвиг соседей ушедшей строки — см. [leaveEasing] */
     val leavePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.SLOW, easing = leaveEasing)
 
-    /** Область свернулась: сосед поднимается за то же время, на которое рассчитана очередь [cascadeFade] */
-    val collapsePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
+    /** Область свернулась или раскрылась: сосед едет за то же время, на которое рассчитана очередь [cascadeFade] */
+    val areaPlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
 
     /** Сдвиг строк по тому, что изменилось в списке; [other] — если строки не ушли */
     fun shift(change: ListChange, other: FiniteAnimationSpec<IntOffset> = placement): FiniteAnimationSpec<IntOffset> =
         when (change) {
             ListChange.LEFT -> leavePlacement
-            ListChange.COLLAPSED -> collapsePlacement
+            ListChange.AREA_TOGGLED -> areaPlacement
             ListChange.OTHER -> other
         }
 
@@ -83,7 +83,7 @@ object ThingsListMotion {
         return tween(durationMillis = (end - start).coerceAtLeast(ThingsMotion.FAST), delayMillis = start, easing = LinearEasing)
     }
 
-    /** Через сколько мс после начала сдвига [collapsePlacement] строки проходят долю [fraction] пути */
+    /** Через сколько мс после начала сдвига [areaPlacement] строки проходят долю [fraction] пути */
     internal fun shiftTimeAt(fraction: Float): Int {
         if (fraction <= 0f) return 0
         if (fraction >= 1f) return ThingsMotion.STANDARD
@@ -111,8 +111,8 @@ fun LazyItemScope.listItemMotion(
 enum class ListChange {
     /** Строки только ушли (выполнены, удалены, перенесены в другой список) */
     LEFT,
-    /** Строки ушли, потому что область главного экрана свернули; [listChange] этого не различает — решает экран */
-    COLLAPSED,
+    /** Область главного экрана свернули или раскрыли; [listChange] этого не различает — решает экран */
+    AREA_TOGGLED,
     /** Остальное: строка переехала внутри списка, строки добавились или ничего не сдвинулось */
     OTHER
 }

@@ -740,10 +740,10 @@ fun ThingsHomePanel(
             displayedTree.map { it.key },
             if (cascadeAreaId != null) ThingsMotion.STANDARD else ThingsMotion.SLOW
         )
-        // Ушли строки (проект выполнен, удалён) — соседи поднимаются, пока те гаснут; свёрнутая область — в темпе очереди
+        // Ушли строки (проект выполнен, удалён) — соседи поднимаются, пока те гаснут; свёрнутая и раскрытая область — в темпе очереди
         val homeChange = com.example.ui.theme.rememberListChange(displayedTree.map { it.key })
             .let {
-                if (it == com.example.ui.theme.ListChange.LEFT && cascadeAreaId != null) com.example.ui.theme.ListChange.COLLAPSED else it
+                if (cascadeAreaId != null) com.example.ui.theme.ListChange.AREA_TOGGLED else it
             }
         LazyColumn(
             state = lazyListState,

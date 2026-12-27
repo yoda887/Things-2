@@ -26,7 +26,7 @@ class ListMotionTest {
         // Надпись «пусто» — только после того, как строка погасла
         assertEquals(fade.durationMillis, (ThingsListMotion.fadeInAfterExit as TweenSpec<Float>).delay)
         // Свёрнутая область — в темпе очереди проектов (cascadeFade)
-        val collapse = ThingsListMotion.shift(ListChange.COLLAPSED) as TweenSpec<IntOffset>
+        val collapse = ThingsListMotion.shift(ListChange.AREA_TOGGLED) as TweenSpec<IntOffset>
         assertEquals(ThingsListMotion.shiftTimeAt(1f), collapse.durationMillis)
     }
 
