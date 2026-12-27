@@ -251,8 +251,8 @@ fun ThingsCategoryListPanel(
     var collapsingTaskId by remember { mutableStateOf<String?>(null) }
 
     // Задача в открытом редакторе держит место в списке до сворачивания: правки (день, «Сегодня вечером»,
-    // проект, правило повтора…) сохраняются сразу, но список раскладывается по её снимку, снятому при
-    // раскрытии (у новой задачи — когда она появилась в списке). Сам редактор показывает живые данные
+    // проект, правило повтора…) сохраняются, пока он открыт или сворачивается, но список раскладывается по её снимку,
+    // снятому при раскрытии (у новой задачи — когда она появилась в списке). Сам редактор показывает живые данные
     var frozenEdited by remember { mutableStateOf<ItemWithChecklist?>(null) }
     var frozenRule by remember { mutableStateOf<com.example.data.model.RecurrenceRule?>(null) }
     val currentRepeatRules by rememberUpdatedState(state.repeatRules)
@@ -281,19 +281,20 @@ fun ThingsCategoryListPanel(
         return others.toMutableList().apply { add(at, frozen) }
     }
 
-    // Обнаружение момента сворачивания редактора: снимок задачи из него больше не нужен
+    // Снимок задачи из редактора больше не нужен — список раскладывается по живым данным
+    fun releaseEdited() {
+        frozenEdited = null
+        frozenRule = null
+        localTasksList = currentDisplayTasks
+    }
+
+    // Обнаружение момента сворачивания редактора. Снимок держит место и дальше: правки редактора пишутся в базу в начале
+    // сворачивания, и куда денется задача, список узнаёт на несколько кадров позже (rowsAfter)
     LaunchedEffect(inlineExpandedTaskId) {
         val collapsedId = previousExpandedId
         previousExpandedId = inlineExpandedTaskId
         if (collapsedId != null && inlineExpandedTaskId == null) {
             collapsingTaskId = collapsedId
-            // Как в Things: переехавшая внутри списка задача едет на новое место, пока сжимается, — снимок отпускается
-            // в самом начале сворачивания. Ушедшая из списка сначала сжимается до строки: уходящую строку LazyColumn
-            // рисует застывшей, и карточка гасла бы в полный размер под наехавшими соседями (отпускается ниже)
-            if (currentDisplayTasks.any { it.item.id == collapsedId }) {
-                frozenEdited = null
-                frozenRule = null
-            }
             localTasksList = layoutOf(currentDisplayTasks)
         } else {
             collapsingTaskId = null
@@ -552,16 +553,29 @@ fun ThingsCategoryListPanel(
         todayGroupedDay = screen == ActiveScreen.TODAY && com.example.ui.components.LocalTodayGrouped.current
     )
     val flattened = rowsOf(displayTasks, layoutAllTasks, layoutRepeatRules, standardToday, eveningToday, upcomingSchedule)
-    // Что уходит вместе с задачей, ушедшей из списка в своём редакторе: её строка и то, что без неё не нужно, —
-    // заголовок опустевшего раздела, промежуток, переключатель поздних. Гаснут и сжимаются разом (EditorLeave.kt)
-    val leavingKeys: Set<Any> = if (inlineExpandedTaskId != null || frozenEdited == null) emptySet() else {
+    // Пока редактор сворачивается — каким список станет без снимка (ключи строк)
+    val rowsAfter: List<Any>? = if (inlineExpandedTaskId != null || frozenEdited == null) null else {
         val tasks = state.displayTasks
         val after = rowsOf(
             tasks, state.allTasks, state.repeatRules,
             remember(tasks) { TodayList.day(tasks) }, remember(tasks) { TodayList.evening(tasks) },
             rememberUpcomingSchedule(tasks, calendarEvents, upcomingProjects)
         )
-        remember(flattened, after) { flattened.mapTo(LinkedHashSet(), ::leaveKey) - after.mapTo(HashSet(), ::leaveKey) }
+        remember(after) { after.map(::leaveKey) }
+    }
+    val editedStays = rowsAfter != null && rowsAfter.any { it == frozenEdited?.item?.id }
+    // Что уходит вместе с задачей, ушедшей из списка в своём редакторе: её строка и то, что без неё не нужно, —
+    // заголовок опустевшего раздела, промежуток, переключатель поздних. Гаснут и сжимаются разом (EditorLeave.kt)
+    val leavingKeys = remember<Set<Any>>(flattened, rowsAfter, editedStays) {
+        if (rowsAfter == null || editedStays) emptySet() else flattened.mapTo(LinkedHashSet(), ::leaveKey) - rowsAfter.toSet()
+    }
+    // Как в Things: переехавшая внутри списка задача едет на новое место, пока сжимается, — снимок отпускается сразу
+    var editedMoved by remember { mutableStateOf(false) }
+    LaunchedEffect(rowsAfter) {
+        if (editedStays && flattened.map(::leaveKey) != rowsAfter) {
+            editedMoved = true
+            releaseEdited()
+        }
     }
     val mixedProjectIds = remember(flattened, mixedProjectScreen) {
         if (!mixedProjectScreen) emptySet()
@@ -1053,24 +1067,38 @@ fun ThingsCategoryListPanel(
     // Строка ушла из списка в своём редакторе: гаснет и отдаёт место соседям (EditorLeave.kt)
     val rowLeave = remember { Animatable(0f) }
     val leavingHeights = remember { HashMap<Any, Int>() }
+    // Строка погасла в своём редакторе и сейчас уходит из списка
+    var editedFaded by remember { mutableStateOf(false) }
+    val currentLeavingKeys by rememberUpdatedState(leavingKeys)
 
     LaunchedEffect(inlineExpandedTaskId) {
         isTransitionActive = true
-        rowLeave.snapTo(0f)
-        if (inlineExpandedTaskId == null && frozenEdited != null) {
+        if (inlineExpandedTaskId == null) {
+            rowLeave.snapTo(0f)
             // Соседи поднимаются, когда карточка ещё досжимается: после её остановки список на миг замирал бы
             delay(ThingsMotion.BASE.toLong())
-            rowLeave.animateTo(
-                1f,
-                androidx.compose.animation.core.tween(ThingsMotion.SLOW, easing = androidx.compose.animation.core.LinearEasing)
-            )
-            frozenEdited = null
-            frozenRule = null
-            localTasksList = currentDisplayTasks
+            // Правка могла ещё не дойти до списка — ждём её до конца сворачивания
+            kotlinx.coroutines.withTimeoutOrNull(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS - ThingsMotion.BASE) {
+                snapshotFlow { currentLeavingKeys }.first { it.isNotEmpty() }
+            }
+            if (currentLeavingKeys.isNotEmpty()) {
+                rowLeave.animateTo(
+                    1f,
+                    androidx.compose.animation.core.tween(ThingsMotion.SLOW, easing = androidx.compose.animation.core.LinearEasing)
+                )
+                editedFaded = true
+            }
+            releaseEdited()
         } else {
+            editedMoved = false
             delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
+            // Не в начале раскрытия: строка, ушедшая только что, ещё рисуется и на миг проступила бы
+            rowLeave.snapTo(0f)
         }
         isTransitionActive = false
+        // Кадр на раскладку без ушедшей строки: надпись «пусто» берёт своё появление в нём
+        repeat(2) { withFrameNanos { } }
+        editedFaded = false
     }
 
     // Строки ушли из списка — соседи поднимаются вместе с их угасанием, остальное (и переезд задачи) — пружина
@@ -1079,6 +1107,8 @@ fun ThingsCategoryListPanel(
     // приземление карточки (200 мс): мягкая пружина доезжает около 370 мс, и после резкого
     // отпускания был виден хвост чужой анимации — соседняя строка доползала уже после посадки
     val placementSpec: androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>? = when {
+        // Задача переехала, пока сжималась: место сменилось сразу, и соседи едут к новым местам вместе с ней
+        isTransitionActive && editedMoved -> com.example.ui.theme.ThingsListMotion.placement
         // Строки идут ровно за размером раскрываемой (сворачиваемой) карточки. Но если сворачиваемую задачу удалили,
         // её место освобождается сразу — соседи поднимаются анимацией, пока она гаснет
         isTransitionActive && localTasksList.any { it.item.id == collapsingTaskId } -> null
@@ -1412,8 +1442,8 @@ fun ThingsCategoryListPanel(
                     // Надпись «пусто» сменяет ушедшую последнюю строку — проявляется, когда та погасла
                     Box(
                         modifier = listItemMotion(placement = null, fadeIn = with(com.example.ui.theme.ThingsListMotion) {
-                            // Задача ушла из редактора — её строка уже погасла (rowLeave), ждать нечего
-                            if (rowLeave.value == 1f) fadeIn else fadeInAfterExit
+                            // Задача ушла из редактора — её строка уже погасла, ждать нечего
+                            if (editedFaded) fadeIn else fadeInAfterExit
                         })
                             .padding(horizontal = ThingsSpacing.S)
                     ) {

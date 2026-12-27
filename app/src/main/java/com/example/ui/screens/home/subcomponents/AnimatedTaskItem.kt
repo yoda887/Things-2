@@ -619,56 +619,25 @@ fun AnimatedTaskItem(
                             onEvent(ThingsCategoryListEvent.ToggleEditedTask(taskWrapper, fields, currentChecklist))
                         },
                         onSave = { title, notes, section, isTonight, startDate, dueDate, tags, projectId, checklist, priority, reminderTime ->
-                            val hasPositionChange = (projectId != task.projectId) ||
-                                    (isTonight != task.isTonight) ||
-                                    (startDate != task.startDate) ||
-                                    (dueDate != task.dueDate) ||
-                                    (section != task.section)
-
-                            if (hasPositionChange) {
-                                // 1. Начинаем плавное сворачивание редактора (300 мс).
-                                // Редактор в процессе сворачивания продолжает отображать НОВЫЙ заголовок и НОВУЮ дату.
-                                onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
-                                // 2. Применяем новые свойства во ViewModel ровно через 300 мс (после полного сворачивания редактора)
-                                coroutineScope.launch {
-                                    delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
-                                    onEvent(
-                                        ThingsCategoryListEvent.SaveTask(
-                                            taskWrapper = taskWrapper,
-                                            title = title,
-                                            notes = notes,
-                                            section = section,
-                                            isTonight = isTonight,
-                                            startDate = startDate,
-                                            dueDate = dueDate,
-                                            tags = tags,
-                                            projectId = projectId,
-                                            priority = priority,
-                                            checklist = checklist,
-                                            reminderTime = reminderTime
-                                        )
-                                    )
-                                }
-                            } else {
-                                // Если свойства позиции не менялись — обновляем всё мгновенно
-                                onEvent(
-                                    ThingsCategoryListEvent.SaveTask(
-                                        taskWrapper = taskWrapper,
-                                        title = title,
-                                        notes = notes,
-                                        section = section,
-                                        isTonight = isTonight,
-                                        startDate = startDate,
-                                        dueDate = dueDate,
-                                        tags = tags,
-                                        projectId = projectId,
-                                        priority = priority,
-                                        checklist = checklist,
-                                        reminderTime = reminderTime
-                                    )
+                            // Сразу, в начале сворачивания: список успевает узнать, уйдёт ли задача или переедет, и её
+                            // движение сливается со сжатием карточки (rowsAfter в CategoryListPanel)
+                            onEvent(
+                                ThingsCategoryListEvent.SaveTask(
+                                    taskWrapper = taskWrapper,
+                                    title = title,
+                                    notes = notes,
+                                    section = section,
+                                    isTonight = isTonight,
+                                    startDate = startDate,
+                                    dueDate = dueDate,
+                                    tags = tags,
+                                    projectId = projectId,
+                                    priority = priority,
+                                    checklist = checklist,
+                                    reminderTime = reminderTime
                                 )
-                                onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
-                            }
+                            )
+                            onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
                         },
                         onDelete = {
                             onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
