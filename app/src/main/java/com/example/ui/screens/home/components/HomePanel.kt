@@ -736,10 +736,8 @@ fun ThingsHomePanel(
 
         // Свернули область в прокрученном до конца списке — он доезжает назад плавно, а не подскакивает (ListShrinkFiller)
         val shrinkFiller = com.example.ui.components.rememberListShrinkFiller(lazyListState, displayedTree.map { it.key })
-        // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются мягко. Быстрый сдвиг
-        // переезда — только у задач в списках разделов: здесь строки сдвигаются по-прежнему
+        // Ушли строки (проект выполнен, удалён, область свернулась) — соседи поднимаются, пока те гаснут
         val homeChange = com.example.ui.theme.rememberListChange(displayedTree.map { it.key })
-            .let { if (it == com.example.ui.theme.ListChange.MOVED) com.example.ui.theme.ListChange.OTHER else it }
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -892,13 +890,12 @@ fun ThingsHomePanel(
                 }
                 is HomeTreeItem.ProjectItem -> {
                     // Проект сворачиваемой (раскрываемой) области — гаснет (проявляется) в свою очередь
-                    // Очередь при раскрытии — по мягкой кривой: по быстрой кривой сдвига почти все проекты проявлялись разом
                     val cascade = cascadeAreaId?.takeIf { it == treeItem.areaId }?.let { areaId ->
                         val siblings = localProjects.filter { it.areaId == areaId }
                         val step = siblings.indexOfFirst { it.id == treeItem.project.id }
                         if (step < 0) null
-                        else ThingsListMotion.cascadeFade(step, siblings.size, ThingsListMotion.leaveEasing) to
-                            ThingsListMotion.cascadeFade(siblings.size - 1 - step, siblings.size, ThingsListMotion.leaveEasing)
+                        else ThingsListMotion.cascadeFade(step, siblings.size) to
+                            ThingsListMotion.cascadeFade(siblings.size - 1 - step, siblings.size)
                     }
                     ProjectItemRow(
                         project = treeItem.project,

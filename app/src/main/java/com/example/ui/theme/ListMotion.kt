@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -20,38 +19,28 @@ import kotlin.math.roundToInt
  */
 object ThingsListMotion {
     /**
-     * Кривая сдвига строк — резкий старт, как в Things 3: по эталону ~85 % пути за первые 100 мс, остаток
-     * дотягивается к 300 мс. С медленным стартом (FastOutSlowIn — 46 % к 100 мс) переехавшая строка заметно
-     * ползла через весь список
+     * Обычный сдвиг строк: задача переезжает внутри списка (другой раздел, «Вечер», другой день в «Планах») или едет
+     * на новое место из сворачиваемого редактора, соседи расступаются и смыкаются, появляется новая строка. Пружина
+     * без отскока, как в Things 3: по эталону половина пути — за ~80 мс, 85 % — за ~170 мс
      */
-    val shiftEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-
-    /**
-     * Задача переезжает внутри списка (другой раздел, «Вечер», другой день в «Планах») или едет на новое место из
-     * сворачиваемого редактора, соседи расступаются и смыкаются — быстро, как в Things
-     */
-    val placement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = shiftEasing)
+    val placement: FiniteAnimationSpec<IntOffset> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+        visibilityThreshold = IntOffset.VisibilityThreshold
+    )
 
     /**
      * Строка ушла из списка (выполнение, удаление, смена даты, перенос в другой список) — соседи поднимаются
-     * мягче, чем при переезде: с резким стартом они за 100 мс закрывали гаснущую строку, и она будто пропадала
+     * с медленным стартом: с резким они за 100 мс закрывали гаснущую строку, и она будто пропадала.
      */
     val leaveEasing: Easing = FastOutSlowInEasing
 
     /** Сдвиг соседей ушедшей строки — см. [leaveEasing] */
     val leavePlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
 
-    /** Остальные сдвиги (новая строка, заголовок, баннер) — прежняя мягкая пружина списков */
-    val otherPlacement: FiniteAnimationSpec<IntOffset> = spring(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow,
-        visibilityThreshold = IntOffset.VisibilityThreshold
-    )
-
-    /** Сдвиг строк по тому, что изменилось в списке: переезд — [placement], уход — [leavePlacement], иначе [other] */
-    fun shift(change: ListChange, other: FiniteAnimationSpec<IntOffset> = otherPlacement): FiniteAnimationSpec<IntOffset> =
+    /** Сдвиг строк по тому, что изменилось в списке; [other] — если строки не ушли */
+    fun shift(change: ListChange, other: FiniteAnimationSpec<IntOffset> = placement): FiniteAnimationSpec<IntOffset> =
         when (change) {
-            ListChange.MOVED -> placement
             ListChange.LEFT -> leavePlacement
             ListChange.OTHER -> other
         }
@@ -83,21 +72,21 @@ object ThingsListMotion {
      * [step] 0) или открывает опускающийся (раскрытие: верхняя — 0), гаснет или проявляется ровно за то время, пока
      * сосед проходит её высоту: строки исчезают и появляются по очереди, вслед за ним, а не все разом
      */
-    fun cascadeFade(step: Int, steps: Int, easing: Easing): FiniteAnimationSpec<Float> {
-        val start = shiftTimeAt(step.toFloat() / steps, easing)
-        val end = shiftTimeAt((step + 1f) / steps, easing)
+    fun cascadeFade(step: Int, steps: Int): FiniteAnimationSpec<Float> {
+        val start = shiftTimeAt(step.toFloat() / steps)
+        val end = shiftTimeAt((step + 1f) / steps)
         return tween(durationMillis = (end - start).coerceAtLeast(ThingsMotion.FAST), delayMillis = start, easing = LinearEasing)
     }
 
-    /** Через сколько мс после начала сдвига с кривой [easing] строки проходят долю [fraction] пути */
-    internal fun shiftTimeAt(fraction: Float, easing: Easing = shiftEasing): Int {
+    /** Через сколько мс после начала сдвига [leavePlacement] строки проходят долю [fraction] пути */
+    internal fun shiftTimeAt(fraction: Float): Int {
         if (fraction <= 0f) return 0
         if (fraction >= 1f) return ThingsMotion.STANDARD
         var low = 0f
         var high = 1f
         repeat(SHIFT_TIME_SEARCH_STEPS) {
             val mid = (low + high) / 2f
-            if (easing.transform(mid) < fraction) low = mid else high = mid
+            if (leaveEasing.transform(mid) < fraction) low = mid else high = mid
         }
         return (high * ThingsMotion.STANDARD).roundToInt()
     }
@@ -108,18 +97,16 @@ private const val SHIFT_TIME_SEARCH_STEPS = 20
 
 /** [LazyItemScope.animateItem] с движением [ThingsListMotion]; null — без этой части анимации */
 fun LazyItemScope.listItemMotion(
-    placement: FiniteAnimationSpec<IntOffset>? = ThingsListMotion.otherPlacement,
+    placement: FiniteAnimationSpec<IntOffset>? = ThingsListMotion.placement,
     fadeIn: FiniteAnimationSpec<Float>? = ThingsListMotion.fadeIn,
     fadeOut: FiniteAnimationSpec<Float>? = ThingsListMotion.fadeOut
 ): Modifier = Modifier.animateItem(fadeInSpec = fadeIn, placementSpec = placement, fadeOutSpec = fadeOut)
 
 /** Что изменилось в списке строк — по этому выбирается сдвиг [ThingsListMotion.shift] */
 enum class ListChange {
-    /** Оставшиеся строки встали в другом порядке: строка переехала внутри списка */
-    MOVED,
     /** Строки только ушли (выполнены, удалены, перенесены в другой список) */
     LEFT,
-    /** Остальное: строки добавились или ничего не сдвинулось */
+    /** Остальное: строка переехала внутри списка, строки добавились или ничего не сдвинулось */
     OTHER
 }
 
@@ -129,7 +116,7 @@ internal fun listChange(previous: List<Any>, current: List<Any>): ListChange {
     val currentSet = current.toHashSet()
     // Переезд строки может заодно добавить или убрать заголовок раздела — сравнивается порядок общих строк
     return when {
-        previous.filter { it in currentSet } != current.filter { it in previousSet } -> ListChange.MOVED
+        previous.filter { it in currentSet } != current.filter { it in previousSet } -> ListChange.OTHER
         previous.any { it !in currentSet } -> ListChange.LEFT
         else -> ListChange.OTHER
     }
