@@ -467,7 +467,6 @@ fun ThingsCategoryListPanel(
     }
     val upcomingSchedule = rememberUpcomingSchedule(localTasksList, calendarEvents, upcomingProjects)
     val upcomingDays = upcomingSchedule.days
-    val upcomingMonths = upcomingSchedule.months
     val monthTaskBadges = upcomingSchedule.monthTaskBadges
 
     val standardToday = remember(localTasksList) { TodayList.day(localTasksList) }
@@ -512,20 +511,29 @@ fun ThingsCategoryListPanel(
     val mixedProjectScreen = screen in MIXED_PROJECT_SCREENS && !laterProjects.enabled
     // Проект, для которого свайпом вправо открыт «Когда», и точка, из которой окно вырастает
     var mixedWhenProject by remember { mutableStateOf<Pair<Item, androidx.compose.ui.geometry.Offset?>?>(null) }
-    val flattened = rememberFlattenedList(
+    // Строки экрана по задачам [tasks]: сейчас и «как станет», когда уйдёт задача из редактора (leavingKeys)
+    @Composable
+    fun rowsOf(
+        tasks: List<ItemWithChecklist>,
+        allTasks: List<ItemWithChecklist>,
+        repeatRules: Map<String, com.example.data.model.RecurrenceRule>,
+        day: List<ItemWithChecklist>,
+        evening: List<ItemWithChecklist>,
+        schedule: UpcomingSchedule
+    ) = rememberFlattenedList(
         screen = screen,
-        standardToday = standardToday,
-        eveningToday = eveningToday,
+        standardToday = day,
+        eveningToday = evening,
         draggedItemKey = dragDropState.draggedItemKey,
-        upcomingDays = upcomingDays,
-        upcomingMonths = upcomingMonths,
+        upcomingDays = schedule.days,
+        upcomingMonths = schedule.months,
         projects = laterProjects.orderOverride ?: projects,
         area = area,
-        displayTasks = displayTasks,
+        displayTasks = tasks,
         isLaterItemsHidden = isLaterItemsHidden,
         tag = state.tag,
         tagFilter = state.selectedTagFilter,
-        allTasks = layoutAllTasks,
+        allTasks = allTasks,
         areas = areasState,
         savedTags = allSavedTagObjects,
         searchQuery = state.searchQuery,
@@ -538,11 +546,23 @@ fun ThingsCategoryListPanel(
         pinnedPlaces = pinnedPlaces,
         expandedLaterProjects = expandedLaterProjects,
         showLoggedProjects = showLoggedProjects,
-        repeatRules = layoutRepeatRules,
+        repeatRules = repeatRules,
         inboxGhosts = state.inboxGhosts,
         todayNewCount = if (screen == ActiveScreen.TODAY) todayNew.ids.size else 0,
         todayGroupedDay = screen == ActiveScreen.TODAY && com.example.ui.components.LocalTodayGrouped.current
     )
+    val flattened = rowsOf(displayTasks, layoutAllTasks, layoutRepeatRules, standardToday, eveningToday, upcomingSchedule)
+    // Что уходит вместе с задачей, ушедшей из списка в своём редакторе: её строка и то, что без неё не нужно, —
+    // заголовок опустевшего раздела, промежуток, переключатель поздних. Гаснут и сжимаются разом (EditorLeave.kt)
+    val leavingKeys: Set<Any> = if (inlineExpandedTaskId != null || frozenEdited == null) emptySet() else {
+        val tasks = state.displayTasks
+        val after = rowsOf(
+            tasks, state.allTasks, state.repeatRules,
+            remember(tasks) { TodayList.day(tasks) }, remember(tasks) { TodayList.evening(tasks) },
+            rememberUpcomingSchedule(tasks, calendarEvents, upcomingProjects)
+        )
+        remember(flattened, after) { flattened.mapTo(LinkedHashSet(), ::leaveKey) - after.mapTo(HashSet(), ::leaveKey) }
+    }
     val mixedProjectIds = remember(flattened, mixedProjectScreen) {
         if (!mixedProjectScreen) emptySet()
         else flattened.filterIsInstance<Item>()
@@ -1032,12 +1052,12 @@ fun ThingsCategoryListPanel(
     var isTransitionActive by remember { mutableStateOf(false) }
     // Строка ушла из списка в своём редакторе: гаснет и отдаёт место соседям (EditorLeave.kt)
     val rowLeave = remember { Animatable(0f) }
+    val leavingHeights = remember { HashMap<Any, Int>() }
 
     LaunchedEffect(inlineExpandedTaskId) {
         isTransitionActive = true
         rowLeave.snapTo(0f)
-        val leavingId = if (inlineExpandedTaskId == null) frozenEdited?.item?.id else null
-        if (leavingId != null && !leavesSectionEmpty(currentFlattened, leavingId)) {
+        if (inlineExpandedTaskId == null && frozenEdited != null) {
             // Соседи поднимаются, когда карточка ещё досжимается: после её остановки список на миг замирал бы
             delay(ThingsMotion.BASE.toLong())
             rowLeave.animateTo(
@@ -1047,21 +1067,10 @@ fun ThingsCategoryListPanel(
             frozenEdited = null
             frozenRule = null
             localTasksList = currentDisplayTasks
-            isTransitionActive = false
-            return@LaunchedEffect
+        } else {
+            delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
         }
-        delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
         isTransitionActive = false
-        // Вместе с задачей уходит заголовок её раздела: карточка сжалась до строки — теперь они гаснут разом, как любые
-        // ушедшие строки. Сначала нижний отступ
-        // возвращается к обычной высоте и проходит раскладка: по ней ListShrinkFiller считает, чего не хватит списку
-        if (leavingId != null) {
-            snapshotFlow { bottomSpacerHeightPx }.first { it == collapsedSpacerHeightPx }
-            repeat(2) { withFrameNanos { } }
-            frozenEdited = null
-            frozenRule = null
-            localTasksList = currentDisplayTasks
-        }
     }
 
     // Строки ушли из списка — соседи поднимаются вместе с их угасанием, остальное (и переезд задачи) — пружина
@@ -1402,7 +1411,10 @@ fun ThingsCategoryListPanel(
                 item(key = TaskListKeys.EMPTY_STATE) {
                     // Надпись «пусто» сменяет ушедшую последнюю строку — проявляется, когда та погасла
                     Box(
-                        modifier = listItemMotion(placement = null, fadeIn = com.example.ui.theme.ThingsListMotion.fadeInAfterExit)
+                        modifier = listItemMotion(placement = null, fadeIn = with(com.example.ui.theme.ThingsListMotion) {
+                            // Задача ушла из редактора — её строка уже погасла (rowLeave), ждать нечего
+                            if (rowLeave.value == 1f) fadeIn else fadeInAfterExit
+                        })
                             .padding(horizontal = ThingsSpacing.S)
                     ) {
                         EmptyStateView(textSecondaryColor = textSecondaryColor)
@@ -1430,6 +1442,8 @@ fun ThingsCategoryListPanel(
                         else -> item.toString()
                     }
                 }) { item ->
+                    val rowMotion = listItemMotion(placementSpec)
+                        .then(if (leaveKey(item) in leavingKeys) Modifier.leavingRow(leaveKey(item), leavingKeys, leavingHeights) { rowLeave.value } else Modifier)
                     when (item) {
                         is ItemWithChecklist -> {
                             // Задача из редактора стоит в списке снимком — сама строка и редактор берут живые данные
@@ -1453,7 +1467,7 @@ fun ThingsCategoryListPanel(
                                 ) else androidx.compose.animation.core.tween(ThingsMotion.BASE),
                                 label = "inboxGhostAlpha"
                             )
-                            val isLeavingRow = inlineExpandedTaskId == null && frozenEdited?.item?.id == item.item.id
+                            val isLeavingRow = item.item.id in leavingKeys
                             // Движение строки — на обёртке: его смена в начале и конце раскрытия не пересобирает саму строку.
                             // Порядок отрисовки тоже здесь: поднятая и раскрытая карточки лежат над соседями
                             Box(
@@ -1469,7 +1483,7 @@ fun ThingsCategoryListPanel(
                                         lastExpandedId.value -> 1f
                                         else -> 0f
                                     }
-                                ).then(if (isLeavingRow) Modifier.leavingRow { rowLeave.value } else Modifier)
+                                ).then(if (isLeavingRow) Modifier.leavingRow(item.item.id, leavingKeys, leavingHeights) { rowLeave.value } else Modifier)
                             ) {
                             AnimatedTaskItem(
                                 taskWrapper = liveItem,
@@ -1652,7 +1666,7 @@ fun ThingsCategoryListPanel(
                                             }
                                             .then(if (stacked) Modifier else Modifier.background(ThingsTheme.colors.background))
                                     } else {
-                                        listItemMotion(placementSpec)
+                                        rowMotion
                                     }.then(
                                         if (upcomingDrag != null && task.type == Item.TYPE_PROJECT) {
                                             Modifier.upcomingProjectDrag(dragDropState, task.id, upcomingDrag) { saved ->
@@ -1671,7 +1685,7 @@ fun ThingsCategoryListPanel(
                             InboxMovedBanner(
                                 count = item.count,
                                 onOk = { onEvent(ThingsCategoryListEvent.DismissInboxMoved) },
-                                modifier = listItemMotion(placementSpec)
+                                modifier = rowMotion
                             )
                         }
                         is TodayNewBannerItem -> {
@@ -1682,7 +1696,7 @@ fun ThingsCategoryListPanel(
                                 background = ThingsTheme.colors.todayNewBanner,
                                 buttonBackground = ThingsTheme.colors.todayNewButton,
                                 onOk = todayNew.onDismiss,
-                                modifier = listItemMotion(placementSpec)
+                                modifier = rowMotion
                             )
                         }
                         is UpcomingHeaderItem -> {
@@ -1701,7 +1715,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .then(listItemMotion(placementSpec))
+                                    .then(rowMotion)
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1720,7 +1734,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .then(listItemMotion(placementSpec))
+                                    .then(rowMotion)
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1738,7 +1752,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .then(listItemMotion(placementSpec))
+                                    .then(rowMotion)
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1758,7 +1772,7 @@ fun ThingsCategoryListPanel(
                                         }
                                     }
                                 },
-                                modifier = listItemMotion(placementSpec)
+                                modifier = rowMotion
                             )
                         }
                         is LogbookHeaderItem -> {
@@ -1768,7 +1782,7 @@ fun ThingsCategoryListPanel(
                                 dividerColor = dividerColor,
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
-                                    .then(listItemMotion(placementSpec))
+                                    .then(rowMotion)
                             )
                         }
                         is SearchSectionHeaderItem -> {
@@ -1790,7 +1804,7 @@ fun ThingsCategoryListPanel(
                                 showChevron = header.project != null || header.area != null,
                                 strong = header.kind == SearchSectionKind.AREA,
                                 modifier = Modifier
-                                    .then(listItemMotion(placementSpec))
+                                    .then(rowMotion)
                                     .graphicsLayer { alpha = dimAlpha }
                             )
                         }
@@ -1819,7 +1833,7 @@ fun ThingsCategoryListPanel(
                             Box(
                                 modifier = Modifier
                                     .zIndex(if (isLifted) 1f else 0f)
-                                    .then(if (!isLifted) listItemMotion(placementSpec) else Modifier)
+                                    .then(if (!isLifted) rowMotion else Modifier)
                                     .padding(top = HEADING_TOP_SPACING, bottom = ThingsSpacing.XS)
                             ) {
                                 if (isDragged && dragDropState.isInteracting) {
@@ -1931,7 +1945,7 @@ fun ThingsCategoryListPanel(
                                 },
                                 textPrimaryColor = textPrimaryColor,
                                 onClick = { onEvent(ThingsCategoryListEvent.ClickArea(item.area)) },
-                                modifier = listItemMotion(placementSpec)
+                                modifier = rowMotion
                             )
                         }
                         is SearchHeadingItem -> {
@@ -1942,7 +1956,7 @@ fun ThingsCategoryListPanel(
                                 textPrimaryColor = textPrimaryColor,
                                 subtitle = item.projectTitle,
                                 onClick = { onEvent(ThingsCategoryListEvent.OpenHeading(item.heading)) },
-                                modifier = listItemMotion(placementSpec)
+                                modifier = rowMotion
                             )
                         }
                         is SearchTagItem -> {
@@ -1958,7 +1972,7 @@ fun ThingsCategoryListPanel(
                                 },
                                 textPrimaryColor = textPrimaryColor,
                                 onClick = { onEvent(ThingsCategoryListEvent.ClickTag(item.tag)) },
-                                modifier = listItemMotion(placementSpec)
+                                modifier = rowMotion
                             )
                         }
                         is UpcomingEventItem -> {
@@ -1973,7 +1987,7 @@ fun ThingsCategoryListPanel(
                                 modifier = Modifier
                                     .padding(horizontal = ThingsSpacing.S)
                                     .padding(bottom = bottomSpacing)
-                                    .then(listItemMotion(placementSpec))
+                                    .then(rowMotion)
                                     .graphicsLayer { alpha = dimAlpha }
                             ) {
                                 UpcomingCalendarEventRow(
@@ -1988,9 +2002,8 @@ fun ThingsCategoryListPanel(
                             val headerText = item as String
                             if (headerText == TaskListKeys.AREA_PROJECTS_SPACER) {
                                 Spacer(
-                                    modifier = Modifier
-                                        .height(EVENING_HEADER_GAP)
-                                        .then(listItemMotion(placementSpec))
+                                    // Высота — внутри движения: снаружи она не дала бы промежутку сжаться
+                                    modifier = rowMotion.height(EVENING_HEADER_GAP)
                                 )
                             } else {
                                 val shouldDim = inlineExpandedTaskId != null
@@ -2010,11 +2023,11 @@ fun ThingsCategoryListPanel(
                                     laterCount = areaLaterCount,
                                     onLaterToggleClick = { isLaterItemsHidden = !isLaterItemsHidden },
                                     modifier = if (isAreaHeader) {
-                                        listItemMotion(placementSpec)
+                                        rowMotion
                                     } else {
                                         Modifier
                                             .padding(horizontal = ThingsSpacing.S)
-                                            .then(listItemMotion(placementSpec))
+                                            .then(rowMotion)
                                     }
                                 )
                             }
@@ -2625,6 +2638,9 @@ internal val FAB_SCROLL_BOTTOM_ZONE = 24.dp
  * (радиус 28 dp) чуть отступает от панели
  */
 private val FAB_SCROLL_TOP_GAP = 60.dp
+
+/** По чему сравниваются списки до и после ухода задачи; строки без ключа [listItemKey] — сами по себе */
+private fun leaveKey(element: Any): Any = listItemKey(element) ?: element
 
 /** Ключ элемента плоского списка — тот же, что у строк LazyColumn */
 private fun listItemKey(element: Any): Any? = when (element) {
