@@ -2293,6 +2293,8 @@ fun ThingsCategoryListPanel(
                 kotlinx.coroutines.delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
                 // Пока идёт сворачивание, сдвиг строк выключен — копия, успевшая раньше его конца, раздвинула бы их рывком
                 snapshotFlow { isTransitionActive }.first { !it }
+                // Сжавшись, карточка ещё опускается — спадает её тень (dragElev в AnimatedTaskItem): копия — после этого
+                kotlinx.coroutines.delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
                 currentAllTasks.firstOrNull { it.item.id == taskId }?.let { onEvent(ThingsCategoryListEvent.DuplicateTask(it)) }
             }
         },
