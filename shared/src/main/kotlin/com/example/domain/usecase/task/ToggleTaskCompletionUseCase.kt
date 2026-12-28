@@ -25,4 +25,9 @@ class ToggleTaskCompletionUseCase @Inject constructor(private val repository: IT
             repository.setItemTagsByTitles(updated.id, updated.tags)
         }
     }
+
+    /** Несколько отмеченных задач — одной записью: списки узнают о них разом */
+    suspend operator fun invoke(wrappers: List<ItemWithChecklist>) {
+        repository.inTransaction { wrappers.forEach { invoke(it) } }
+    }
 }

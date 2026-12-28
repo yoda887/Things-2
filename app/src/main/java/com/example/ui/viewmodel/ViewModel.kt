@@ -869,11 +869,20 @@ class ThingsViewModel @Inject constructor(
         }
     }
 
+    private val pendingToggles = mutableListOf<ItemWithChecklist>()
+
+    /** Отметить задачу или снять отметку. Отмеченные разом (CompletionBatch) пишутся одним изменением */
     fun toggleTaskCompletion(wrapper: ItemWithChecklist) {
         // Повторяющуюся задачу (шаблон) отмечают заранее: выполняется копия ближайшего повтора
         if (wrapper.item.isRepeatTemplate) return completeRepeatEarly(wrapper.item.id)
+        pendingToggles += wrapper
+        if (pendingToggles.size > 1) return
         viewModelScope.launch {
-            taskUseCases.toggleTaskCompletion(wrapper)
+            // Остальные отметки приходят в этом же проходе главного потока
+            kotlinx.coroutines.yield()
+            val toggled = pendingToggles.toList()
+            pendingToggles.clear()
+            taskUseCases.toggleTaskCompletion(toggled)
         }
     }
 
