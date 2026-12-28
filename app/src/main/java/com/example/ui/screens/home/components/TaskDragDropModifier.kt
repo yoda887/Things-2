@@ -24,8 +24,8 @@ private const val TASK_SCROLL_BOTTOM_ZONE_FRACTION = 0.09f
  * @param taskWrapper Экземпляр задачи с чек-листом для привязки к элементу списка
  * @param screen Текущий активный экран отображения задач
  * @param upcomingDays Список дней-заголовков в режиме "Предстоящие"
- * @param localTasksList Текущий локальный упорядоченный список задач в памяти
- * @param filteredTasks Отфильтрованный список задач, отображаемый на экране
+ * @param currentTasks Текущий локальный упорядоченный список задач в памяти
+ * @param currentFilteredTasks Отфильтрованный список задач, отображаемый на экране
  * @param onLocalTasksListChange Callback-функция, вызываемая при изменении локального списка в процессе перетаскивания
  * @param onTasksReordered Callback-функция для сохранения измененных задач в базу данных/ViewModel
  */
@@ -35,8 +35,8 @@ fun Modifier.taskDragAndDrop(
     screen: ActiveScreen,
     upcomingDays: List<UpcomingDay>,
     projectHeadingIds: List<String> = emptyList(),
-    localTasksList: List<ItemWithChecklist>,
-    filteredTasks: List<ItemWithChecklist>,
+    currentTasks: () -> List<ItemWithChecklist>,
+    currentFilteredTasks: () -> List<ItemWithChecklist>,
     onLocalTasksListChange: (List<ItemWithChecklist>) -> Unit,
     onTasksReordered: (List<Item>) -> Unit,
     selectedTaskIds: Set<String> = emptySet(),
@@ -67,7 +67,7 @@ fun Modifier.taskDragAndDrop(
                 keyStr in TaskListKeys.nonDroppable -> false
                 // «В любое время»: шапки групп (проект, область) — не цели, иначе задача упирается в них и не
                 // переходит в соседнюю группу; цели — только задачи
-                screen == ActiveScreen.ANYTIME && localTasksList.none { it.item.id == keyStr } -> false
+                screen == ActiveScreen.ANYTIME && currentTasks().none { it.item.id == keyStr } -> false
                 // Задачи, а также заголовки: экрана, вечерней секции и дня
                 else -> true
             }
@@ -98,7 +98,7 @@ fun Modifier.taskDragAndDrop(
             }
 
             val reordered = planTaskDrop(
-                list = localTasksList,
+                list = currentTasks(),
                 draggedId = draggedId,
                 targetId = targetId,
                 screen = screen,
@@ -126,6 +126,8 @@ fun Modifier.taskDragAndDrop(
             }
         },
         onDragEnd = {
+            val localTasksList = currentTasks()
+            val filteredTasks = currentFilteredTasks()
             val isBatch = state.stackedDragKeys.size > 1
             val batchKeys = state.stackedDragKeys.mapNotNull { it as? String }
 

@@ -101,6 +101,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import com.example.data.model.Item
 import com.example.data.model.ItemWithChecklist
 import com.example.data.model.TaskSection
@@ -224,7 +225,6 @@ fun ThingsCategoryListPanel(
     val projects = remember(state.projects) { state.projects }
     val areasState = remember(state.areas) { state.areas }
     val rowDisplayTasks = remember(state.displayTasks) { state.displayTasks }
-    val rowAllTasks = remember(state.allTasks) { state.allTasks }
     val rowProjectProgress = remember(state.projectProgressMap) { state.projectProgressMap }
 
     val configuration = LocalConfiguration.current
@@ -467,7 +467,8 @@ fun ThingsCategoryListPanel(
         if (overridesNow.isEmpty()) projects else projects.map { overridesNow[it.id] ?: it }
     }
     val upcomingSchedule = rememberUpcomingSchedule(localTasksList, calendarEvents, upcomingProjects)
-    val upcomingDays = upcomingSchedule.days
+    // Равное прежнему расписание — тем же объектом: его получает каждая строка
+    val upcomingDays = remember(upcomingSchedule.days) { upcomingSchedule.days }
     val monthTaskBadges = upcomingSchedule.monthTaskBadges
 
     val standardToday = remember(localTasksList) { TodayList.day(localTasksList) }
@@ -1007,7 +1008,6 @@ fun ThingsCategoryListPanel(
     val verticalGapLimitPx = with(density) { MaterialTheme.dimens.taskExpandedVerticalGap.toPx() }
 
     var bottomSpacerHeightPx by remember { mutableFloatStateOf(collapsedSpacerHeightPx) }
-    val bottomSpacerHeight = with(density) { bottomSpacerHeightPx.toDp() }
 
     // Guard: отслеживаем, было ли предыдущее раскрытие, чтобы не скроллить на первой композиции
     var previousExpandedTaskId by remember { mutableStateOf<String?>(null) }
@@ -1489,10 +1489,13 @@ fun ThingsCategoryListPanel(
                             // Задача из редактора стоит в списке снимком — сама строка и редактор берут живые данные
                             // Сворачиваемая — тоже живые: ушедшая из списка гаснет со своими новыми данными, а не со
                             // снимком (иначе в уходящей плашке под карточкой всплывал прежний проект)
-                            val liveItem = if (item.item.id == frozenEdited?.item?.id || item.item.id == collapsingTaskId) {
+                            val liveTask = if (item.item.id == frozenEdited?.item?.id || item.item.id == collapsingTaskId) {
                                 state.displayTasks.firstOrNull { it.item.id == item.item.id }
                                     ?: state.allTasks.firstOrNull { it.item.id == item.item.id } ?: item
                             } else item
+                            // Запись одной задачи приносит из базы новые объекты всех: равная прежней отдаётся строке тем же
+                            val liveItem = remember(liveTask) { liveTask }
+                            val rowTaskId = item.item.id
                             // Ушедшая из «Входящих» (под плашкой) — та же строка, что у задачи: съезжает под плашку по ключу,
                             // с ней можно всё; бледная, пока не раскрыта
                             val isInboxGhost = screen == ActiveScreen.INBOX && item.item.id in inboxGhostIds &&
@@ -1580,9 +1583,8 @@ fun ThingsCategoryListPanel(
                                 screen = screen,
                                 upcomingDays = upcomingDays,
                                 projectHeadingIds = projectHeadingIds,
-                                localTasksList = localTasksList,
-                                displayTasks = rowDisplayTasks,
-                                allTasks = rowAllTasks,
+                                localTasksList = { localTasksList },
+                                displayTasks = { currentDisplayTasks },
                                 projectProgressMap = rowProjectProgress,
                                 onLocalTasksListChange = { localTasksList = it },
                                 upcomingDrag = upcomingDrag,
@@ -1592,7 +1594,7 @@ fun ThingsCategoryListPanel(
                                 isSelectionMode = state.isSelectionMode,
                                 isSelected = state.selectedTaskIds.contains(item.item.id),
                                 isDragSelecting = isDragSelecting,
-                                onToggleSelect = { onEvent(ThingsCategoryListEvent.ToggleTaskSelection(item.item.id)) },
+                                onToggleSelect = { onEvent(ThingsCategoryListEvent.ToggleTaskSelection(rowTaskId)) },
                                 selectedTaskIds = state.selectedTaskIds,
                                 onExitSelectionMode = { onEvent(ThingsCategoryListEvent.ExitSelectionMode) },
                                 modifier = if (screen == ActiveScreen.INBOX) Modifier.graphicsLayer { alpha = ghostAlpha.value } else Modifier
@@ -2075,7 +2077,12 @@ fun ThingsCategoryListPanel(
                     }
                 }
                 item {
-                    Spacer(modifier = Modifier.height(bottomSpacerHeight))
+                    // Высота читается в раскладке: её смена не пересобирает список
+                    Spacer(modifier = Modifier.layout { measurable, constraints ->
+                        val height = bottomSpacerHeightPx.roundToInt()
+                        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                        layout(placeable.width, height) { placeable.place(0, 0) }
+                    })
                 }
                 listShrinkFillerItem(shrinkFiller)
             }

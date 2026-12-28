@@ -145,9 +145,9 @@ fun AnimatedTaskItem(
     upcomingDays: List<UpcomingDay>,
     // Заголовки экрана проекта по порядку: перенос задачи меняет и её заголовок
     projectHeadingIds: List<String> = emptyList(),
-    localTasksList: List<ItemWithChecklist>,
-    displayTasks: List<ItemWithChecklist>,
-    allTasks: List<ItemWithChecklist> = emptyList(),
+    // Списки нужны только перетаскиванию: лямбдами, чтобы их смена не пересобирала все строки
+    localTasksList: () -> List<ItemWithChecklist>,
+    displayTasks: () -> List<ItemWithChecklist>,
     projectProgressMap: Map<String, ProjectProgress> = emptyMap(),
     onLocalTasksListChange: (List<ItemWithChecklist>) -> Unit,
     lazyListState: LazyListState,
@@ -712,8 +712,8 @@ fun AnimatedTaskItem(
                                     screen = screen,
                                     upcomingDays = upcomingDays,
                                     projectHeadingIds = projectHeadingIds,
-                                    localTasksList = localTasksList,
-                                    filteredTasks = displayTasks,
+                                    currentTasks = localTasksList,
+                                    currentFilteredTasks = displayTasks,
                                     onLocalTasksListChange = onLocalTasksListChange,
                                     onTasksReordered = { items ->
                                         onEvent(ThingsCategoryListEvent.ReorderTasks(items))
