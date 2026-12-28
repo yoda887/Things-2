@@ -478,7 +478,7 @@ fun ThingsHomePanel(
     Box(modifier = Modifier.fillMaxSize().background(bkgColor).clipToBounds()) {
 
         // Two-level Areas & Projects tree (flattened to maintain gesture detector lifecycle across areas)
-        val flattenedTree = remember(localProjects, localAreas, expandedStates.toMap(), dragDropState.draggedItemKey, laterProjectCount) {
+        val liveTree = remember(localProjects, localAreas, expandedStates.toMap(), dragDropState.draggedItemKey, laterProjectCount) {
             val result = mutableListOf<HomeTreeItem>()
             val noAreaProjects = localProjects.filter { it.areaId == null }
             noAreaProjects.forEach { project ->
@@ -513,6 +513,14 @@ fun ThingsHomePanel(
             }
             result
         }
+        // Проект ушёл, пока соседи прошлого ещё поднимаются, — его уход ждёт их (LeaveQueue)
+        val flattenedTree = com.example.ui.components.rememberRowsAfterLeave(
+            scope = Unit,
+            rows = liveTree,
+            immediate = cascadeAreaId != null || editingProjectId != null || editingAreaId != null ||
+                dragDropState.draggedItemKey != null,
+            key = { it.key }
+        )
 
         // ── Добавление перетаскиванием кнопки «+»: новый проект на месте пальца (см. FabDragController) ──
         val fabDrag = LocalFabDragController.current

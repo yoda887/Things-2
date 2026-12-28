@@ -552,7 +552,17 @@ fun ThingsCategoryListPanel(
         todayNewCount = if (screen == ActiveScreen.TODAY) todayNew.ids.size else 0,
         todayGroupedDay = screen == ActiveScreen.TODAY && com.example.ui.components.LocalTodayGrouped.current
     )
-    val flattened = rowsOf(displayTasks, layoutAllTasks, layoutRepeatRules, standardToday, eveningToday, upcomingSchedule)
+    val liveRows = rowsOf(displayTasks, layoutAllTasks, layoutRepeatRules, standardToday, eveningToday, upcomingSchedule)
+    // Задача ушла, пока соседи прошлой ещё поднимаются, — её уход ждёт их (LeaveQueue)
+    val flattened = com.example.ui.components.rememberRowsAfterLeave(
+        scope = listOf(
+            screen, project?.id, area?.id, state.tag?.id, state.selectedTagFilter, state.searchQuery,
+            isLaterItemsHidden, expandedLaterProjects, showLoggedProjects
+        ),
+        rows = liveRows,
+        immediate = inlineExpandedTaskId != null || frozenEdited != null || dragDropState.draggedItemKey != null,
+        key = ::listItemKey
+    )
     // Пока редактор сворачивается — каким список станет без снимка (ключи строк)
     val rowsAfter: List<Any>? = if (inlineExpandedTaskId != null || frozenEdited == null) null else {
         val tasks = state.displayTasks
@@ -1437,7 +1447,7 @@ fun ThingsCategoryListPanel(
                         )
                     }
                 }
-            } else if (!hasTasks && screen != ActiveScreen.SEARCH && shownFabSlot == null) {
+            } else if (!hasTasks && flattened === liveRows && screen != ActiveScreen.SEARCH && shownFabSlot == null) {
                 item(key = TaskListKeys.EMPTY_STATE) {
                     // Надпись «пусто» сменяет ушедшую последнюю строку — проявляется, когда та погасла
                     Box(
