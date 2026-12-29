@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import com.example.ui.theme.ThingsListMotion
-import com.example.ui.theme.ThingsMotion
 import kotlin.math.roundToInt
 
 /**
@@ -38,7 +37,7 @@ internal fun Modifier.leavingRow(
 
 /** Непрозрачность уходящей строки: гаснет за время [ThingsListMotion.fadeOut] */
 internal fun leaveAlpha(progress: Float): Float =
-    (1f - progress * ThingsListMotion.LEAVE_MS / ThingsMotion.MEDIUM).coerceAtLeast(0f)
+    (1f - progress * ThingsListMotion.LEAVE_MS / ThingsListMotion.LEAVE_FADE_MS).coerceAtLeast(0f)
 
 /** Какую долю высоты строка уже отдала соседям: они трогаются через [ThingsListMotion.LEAVE_DELAY_MS] */
 internal fun leaveGone(progress: Float): Float {

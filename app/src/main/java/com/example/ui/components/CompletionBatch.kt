@@ -53,23 +53,25 @@ class CompletionBatch(private val scope: CoroutineScope) {
 
     private val deleting = mutableStateListOf<String>()
 
-    /** Удаляется вместе с другими выбранными — строка уже серая ([delete]) */
+    /** Удаляется — строка уже серая ([delete]) */
     fun isDeleting(id: String): Boolean = id in deleting
 
-    /** Удаление выбранных [ids]: как и одиночное, [action] — после паузы, пока строки видны серыми */
+    /** Удаление [ids] (выбранных или задачи из редактора): [action] — после паузы, пока строки видны серыми */
     fun delete(ids: Collection<String>, action: () -> Unit) {
         deleting.addAll(ids)
         scope.launch {
             delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
             action()
+            // Восстановленная из корзины — снова обычная
+            deleting.removeAll(ids)
         }
     }
 
-    /** Смена даты: [action] — после той же паузы. Экран закрылся раньше — сразу, чтобы выбранная дата не потерялась */
+    /** Смена даты: [action] — после паузы [ThingsListMotion.LEAVE_DATE_PAUSE_MS]. Экран закрылся раньше — сразу, чтобы выбранная дата не потерялась */
     fun afterPause(action: () -> Unit) {
         scope.launch {
             try {
-                delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
+                delay(ThingsListMotion.LEAVE_DATE_PAUSE_MS.toLong())
             } finally {
                 action()
             }

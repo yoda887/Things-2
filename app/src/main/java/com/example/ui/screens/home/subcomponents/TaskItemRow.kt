@@ -133,7 +133,8 @@ fun TaskItemRow(
         else if (task.isRepeatTemplate) localCompleted = task.isCompleted
     }
 
-    var localDeleted by remember { mutableStateOf(false) }
+    // Свернулась из редактора, где название уже посерело, — серая сразу
+    var localDeleted by remember { mutableStateOf(isBeingDeleted) }
     LaunchedEffect(isBeingDeleted) {
         if (isBeingDeleted) {
             localDeleted = true

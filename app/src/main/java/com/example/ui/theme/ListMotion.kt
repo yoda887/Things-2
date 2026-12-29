@@ -36,23 +36,32 @@ object ThingsListMotion {
     val leaveEasing: Easing = FastOutSlowInEasing
 
     /**
-     * Пауза между действием и уходом строки (выполнение, удаление, смена даты): галочка и серая заливка успевают
-     * дорисоваться. Удаление из редактора ждёт ещё и сворачивания карточки
+     * Пауза между действием и уходом строки (выполнение, удаление): галочка и серый цвет успевают дорисоваться,
+     * карточка редактора — сжаться
      */
     const val LEAVE_PAUSE_MS = ThingsMotion.SLOW
+
+    /** То же при смене даты: дорисовывать нечего, успевает закрыться окно «Когда» */
+    const val LEAVE_DATE_PAUSE_MS = ThingsMotion.BASE
 
     /**
      * Соседи трогаются, когда ушедшая строка почти погасла ([fadeOut]): фон строк прозрачный, и раньше они наезжали
      * на ещё видимую
      */
-    const val LEAVE_DELAY_MS = ThingsMotion.BASE
+    const val LEAVE_DELAY_MS = 160
+
+    /** Строка гаснет ([fadeOut]) */
+    const val LEAVE_FADE_MS = ThingsMotion.BASE
+
+    /** Соседи поднимаются ([leavePlacement]). Не из шкалы: с её шагом они успевали бы наехать на гаснущую строку */
+    const val LEAVE_RISE_MS = 240
 
     /** Весь уход строки: угасание и подъём соседей */
-    const val LEAVE_MS = LEAVE_DELAY_MS + ThingsMotion.STANDARD
+    const val LEAVE_MS = LEAVE_DELAY_MS + LEAVE_RISE_MS
 
     /** Сдвиг соседей ушедшей строки — см. [LEAVE_DELAY_MS] и [leaveEasing] */
     val leavePlacement: FiniteAnimationSpec<IntOffset> =
-        tween(ThingsMotion.STANDARD, delayMillis = LEAVE_DELAY_MS, easing = leaveEasing)
+        tween(LEAVE_RISE_MS, delayMillis = LEAVE_DELAY_MS, easing = leaveEasing)
 
     /** Область свернулась или раскрылась: сосед едет за то же время, на которое рассчитана очередь [cascadeFade] */
     val areaPlacement: FiniteAnimationSpec<IntOffset> = tween(ThingsMotion.STANDARD, easing = leaveEasing)
@@ -79,13 +88,13 @@ object ThingsListMotion {
     val fadeIn: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD)
 
     /** Строка уходит из списка — гаснет равномерно, потом соседи занимают её место ([leavePlacement]) */
-    val fadeOut: FiniteAnimationSpec<Float> = tween(ThingsMotion.MEDIUM, easing = LinearEasing)
+    val fadeOut: FiniteAnimationSpec<Float> = tween(LEAVE_FADE_MS, easing = LinearEasing)
 
     /**
      * То, что встаёт на место ушедших строк (надпись «пусто»), проявляется, когда они уже погасли, —
      * не поверх них
      */
-    val fadeInAfterExit: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD, delayMillis = ThingsMotion.MEDIUM)
+    val fadeInAfterExit: FiniteAnimationSpec<Float> = tween(ThingsMotion.STANDARD, delayMillis = LEAVE_FADE_MS)
 
     /**
      * Строка [step] из [steps] одинаковых строк, которые закрывает поднимающийся сосед (сворачивание области: нижняя —

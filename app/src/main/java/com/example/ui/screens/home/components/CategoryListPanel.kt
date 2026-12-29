@@ -1085,14 +1085,14 @@ fun ThingsCategoryListPanel(
         isTransitionActive = true
         if (inlineExpandedTaskId == null) {
             rowLeave.snapTo(0f)
-            // Та же пауза, что у остальных уходов: за неё карточка успевает сжаться в строку
-            val pause = launch { delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong()) }
+            // Строка гаснет, как только карточка сжалась
+            val collapse = launch { delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS) }
             // Правка могла ещё не дойти до списка — ждём её до конца сворачивания
             kotlinx.coroutines.withTimeoutOrNull(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS) {
                 snapshotFlow { currentLeavingKeys }.first { it.isNotEmpty() }
             }
             if (currentLeavingKeys.isNotEmpty()) {
-                pause.join()
+                collapse.join()
                 rowLeave.animateTo(
                     1f,
                     androidx.compose.animation.core.tween(com.example.ui.theme.ThingsListMotion.LEAVE_MS, easing = androidx.compose.animation.core.LinearEasing)
@@ -2203,27 +2203,20 @@ fun ThingsCategoryListPanel(
         )
     }
 
+    val completionBatch = com.example.ui.components.LocalCompletionBatch.current
     if (showDeleteConfirm && activeTask != null) {
         DeleteConfirmDialog(
             onDismissRequest = { showDeleteConfirm = false },
             onConfirmDelete = {
                 onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
                 showDeleteConfirm = false
-                coroutineScope.launch {
-                    // 1. Сначала сворачиваем открытый редактор в обычную белую строку (300 мс)
-                    delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
-                    // 2. Включаем серое закрашивание серым кругом от чекбокса и серость текста
-                    deletedTaskIds.add(activeTask.item.id)
-                    // 3. Ждём общую паузу ухода, как у чекбокса
-                    delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong())
-                    // 4. Удаляем из ViewModel -> animateItem растворяет карточку и сдвигает список
-                    onEvent(ThingsCategoryListEvent.DeleteTask(activeTask))
-                }
+                // Название сереет, пока редактор сворачивается, потом строка уходит
+                val delete = { onEvent(ThingsCategoryListEvent.DeleteTask(activeTask)) }
+                completionBatch?.delete(listOf(activeTask.item.id), delete) ?: delete()
             }
         )
     }
 
-    val completionBatch = com.example.ui.components.LocalCompletionBatch.current
     if (swipeWhenTask != null) {
         val targetTask = swipeWhenTask!!
         var pendingStartDate by remember(targetTask) { mutableStateOf(targetTask.item.startDate) }

@@ -414,9 +414,9 @@ fun AnimatedTaskItem(
     // Высота тени тоже читается только при отрисовке слоя (см. graphicsLayer карточки ниже).
     val dragElevationState = animateDpAsState(
         // У уходящей из списка тень спадает до того, как строка начнёт гаснуть: сквозь неё она видна серой рамкой
-        targetValue = if (isDragTask || (showEditor && !leavingFromEditor)) ThingsElevation.CARD else ThingsElevation.NONE,
+        targetValue = if (isDragTask || (showEditor && !leavingFromEditor && !isBeingDeleted)) ThingsElevation.CARD else ThingsElevation.NONE,
         animationSpec = tween(
-            durationMillis = if (leavingFromEditor) ThingsMotion.BASE
+            durationMillis = if (leavingFromEditor || isBeingDeleted) ThingsMotion.BASE
             else com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS.toInt(),
             easing = FastOutSlowInEasing
         ),
@@ -604,6 +604,7 @@ fun AnimatedTaskItem(
                         onUpdateTag = { tag -> onEvent(ThingsCategoryListEvent.UpdateTag(tag)) },
                         onUpdateTagsOrder = { tags -> onEvent(ThingsCategoryListEvent.UpdateTagsOrder(tags)) },
                         isDeletedExternally = { deletedTaskIds.contains(task.id) },
+                        isBeingDeleted = isBeingDeleted,
                         isExpanded = isExpanded,
                         autoFocusTitle = focusTitleOnOpen || focusTitleFromTap,
                         outsideTouch = editorOutsideTouch,
@@ -644,13 +645,9 @@ fun AnimatedTaskItem(
                             onEvent(ThingsCategoryListEvent.ChangeInlineExpandedTaskId(null))
                             pendingDelete = true
                             coroutineScope.launch {
-                                // 1. Сначала сворачиваем открытый редактор в обычную белую строку (300 мс)
-                                delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
-                                // 2. Включаем серое закрашивание серым кругом от чекбокса и серость текста (как при чекбоксе)
+                                // Название сереет, пока редактор сворачивается, потом строка уходит
                                 onDeletedTaskIdAdd(task.id)
-                                // 3. Ждём общую паузу ухода, как у чекбокса
                                 delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong())
-                                // 4. Удаляем задачу из ViewModel -> animateItem растворяет серую карточку и подтягивает задачи
                                 if (pendingDelete) {
                                     pendingDelete = false
                                     onEvent(ThingsCategoryListEvent.DeleteTask(taskWrapper))

@@ -133,6 +133,8 @@ fun ThingsTaskInlineEditor(
     onUpdateTag: (Tag) -> Unit = {},
     onUpdateTagsOrder: (List<Tag>) -> Unit = {},
     isDeletedExternally: () -> Boolean = { false },
+    // Удаляется: название сереет, пока карточка сжимается
+    isBeingDeleted: Boolean = false,
     isExpanded: Boolean = true,
     // Новая задача, созданная перетаскиванием «+»: фокус в названии и клавиатура сразу
     autoFocusTitle: Boolean = false,
@@ -439,6 +441,7 @@ fun ThingsTaskInlineEditor(
                     notes = notes,
                     onNotesChange = { notes = it },
                     isCompleted = isCompleted,
+                    isBeingDeleted = isBeingDeleted,
                     expansionProgress = expansionProgress,
                     subtitleText = subtitleText,
                     showCursor = isExpanded && outsideTouch?.hideHandles != true,

@@ -36,6 +36,8 @@ class CompletionBatchTest {
         assertFalse(deleted)
         delay(ThingsMotion.LONG * 2L)
         assertTrue(deleted)
+        // Восстановленная из корзины задача не должна остаться серой
+        assertFalse(batch.isDeleting("a"))
     }
 
     @Test

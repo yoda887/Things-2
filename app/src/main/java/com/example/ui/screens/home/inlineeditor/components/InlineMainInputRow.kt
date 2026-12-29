@@ -4,6 +4,7 @@ import com.example.ui.theme.ThingsSpacing
 import com.example.ui.theme.ThingsAlpha
 import com.example.R
 import androidx.compose.ui.res.stringResource
+import com.example.ui.theme.ThingsMotion
 import com.example.ui.theme.ThingsTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ fun InlineMainInputRow(
     notes: String,
     onNotesChange: (String) -> Unit,
     isCompleted: Boolean,
+    isBeingDeleted: Boolean = false,
     onCheckboxClick: () -> Unit,
     // Читается только при размещении и в graphicsLayer — анимация раскрытия не пересобирает поля.
     expansionProgress: () -> Float = { 1f },
@@ -77,6 +79,7 @@ fun InlineMainInputRow(
             notes = notes,
             onNotesChange = onNotesChange,
             isCompleted = isCompleted,
+            isBeingDeleted = isBeingDeleted,
             onCheckboxClick = onCheckboxClick,
             expansionProgress = expansionProgress,
             subtitleText = subtitleText,
@@ -98,6 +101,7 @@ private fun InlineMainInputRowContent(
     notes: String,
     onNotesChange: (String) -> Unit,
     isCompleted: Boolean,
+    isBeingDeleted: Boolean,
     onCheckboxClick: () -> Unit,
     expansionProgress: () -> Float,
     subtitleText: String?,
@@ -112,6 +116,12 @@ private fun InlineMainInputRowContent(
     }
     val textPrimaryColor = ThingsTheme.colors.editorText // blackish font
     val textSecondaryColor = ThingsTheme.colors.textNotes
+    // Как у удаляемой строки списка (TaskItemRow)
+    val titleColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (isBeingDeleted) ThingsTheme.colors.textSecondary else textPrimaryColor,
+        animationSpec = androidx.compose.animation.core.tween(ThingsMotion.STANDARD),
+        label = "editorTitleColor"
+    )
 
     // Размер шрифта в заголовке статически равен ThingsTheme.type.taskTitle.fontSize
     val titleFontSize = ThingsTheme.type.taskTitle.fontSize
@@ -162,7 +172,7 @@ private fun InlineMainInputRowContent(
                     value = title,
                     onValueChange = onTitleChange,
                     textStyle = ThingsTheme.type.taskTitle.copy(
-                        color = textPrimaryColor
+                        color = titleColor
                     ),
                     cursorBrush = cursorBrush,
                     keyboardOptions = if (onTitleDone != null) androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done)
