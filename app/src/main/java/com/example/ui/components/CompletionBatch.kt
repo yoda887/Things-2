@@ -62,7 +62,7 @@ class CompletionBatch(private val scope: CoroutineScope) {
         scope.launch {
             delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
             action()
-            // Восстановленная из корзины — снова обычная
+            // Задача может вернуться с резервной копией или синхронизацией — тогда она снова обычная
             deleting.removeAll(ids)
         }
     }
