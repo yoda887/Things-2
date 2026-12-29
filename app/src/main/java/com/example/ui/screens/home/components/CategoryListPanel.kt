@@ -1085,13 +1085,14 @@ fun ThingsCategoryListPanel(
         isTransitionActive = true
         if (inlineExpandedTaskId == null) {
             rowLeave.snapTo(0f)
-            // Строка гаснет, пока карточка досжимается, а соседи трогаются с её остановкой — иначе список на миг замирал бы
-            delay(ThingsMotion.FAST.toLong())
+            // Та же пауза, что у остальных уходов: за неё карточка успевает сжаться в строку
+            val pause = launch { delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong()) }
             // Правка могла ещё не дойти до списка — ждём её до конца сворачивания
-            kotlinx.coroutines.withTimeoutOrNull(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS - ThingsMotion.FAST) {
+            kotlinx.coroutines.withTimeoutOrNull(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS) {
                 snapshotFlow { currentLeavingKeys }.first { it.isNotEmpty() }
             }
             if (currentLeavingKeys.isNotEmpty()) {
+                pause.join()
                 rowLeave.animateTo(
                     1f,
                     androidx.compose.animation.core.tween(com.example.ui.theme.ThingsListMotion.LEAVE_MS, easing = androidx.compose.animation.core.LinearEasing)
@@ -2213,8 +2214,8 @@ fun ThingsCategoryListPanel(
                     delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
                     // 2. Включаем серое закрашивание серым кругом от чекбокса и серость текста
                     deletedTaskIds.add(activeTask.item.id)
-                    // 3. Ждём 500 мс (стандартный таймер выполнения чекбокса)
-                    delay(ThingsMotion.LONG.toLong())
+                    // 3. Ждём общую паузу ухода, как у чекбокса
+                    delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong())
                     // 4. Удаляем из ViewModel -> animateItem растворяет карточку и сдвигает список
                     onEvent(ThingsCategoryListEvent.DeleteTask(activeTask))
                 }
@@ -2222,6 +2223,7 @@ fun ThingsCategoryListPanel(
         )
     }
 
+    val completionBatch = com.example.ui.components.LocalCompletionBatch.current
     if (swipeWhenTask != null) {
         val targetTask = swipeWhenTask!!
         var pendingStartDate by remember(targetTask) { mutableStateOf(targetTask.item.startDate) }
@@ -2253,22 +2255,21 @@ fun ThingsCategoryListPanel(
                 }
                 val tagsList = targetTask.item.tags
 
-                onEvent(
-                    ThingsCategoryListEvent.SaveTask(
-                        taskWrapper = targetTask,
-                        title = targetTask.item.title,
-                        notes = targetTask.item.notes,
-                        section = pendingSection,
-                        isTonight = pendingIsTonight,
-                        startDate = pendingStartDate,
-                        dueDate = targetTask.item.dueDate,
-                        tags = tagsList,
-                        projectId = targetTask.item.projectId,
-                        priority = targetTask.item.priority,
-                        checklist = targetTask.checklist,
-                        reminderTime = pendingReminderTime
-                    )
+                val save = ThingsCategoryListEvent.SaveTask(
+                    taskWrapper = targetTask,
+                    title = targetTask.item.title,
+                    notes = targetTask.item.notes,
+                    section = pendingSection,
+                    isTonight = pendingIsTonight,
+                    startDate = pendingStartDate,
+                    dueDate = targetTask.item.dueDate,
+                    tags = tagsList,
+                    projectId = targetTask.item.projectId,
+                    priority = targetTask.item.priority,
+                    checklist = targetTask.checklist,
+                    reminderTime = pendingReminderTime
                 )
+                completionBatch?.afterPause { onEvent(save) } ?: onEvent(save)
                 swipeWhenTask = null
                 swipeWhenOrigin = null
             }

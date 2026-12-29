@@ -353,7 +353,7 @@ fun TaskItemRow(
                                         completionBatch.add(task.id, complete)
                                     } else {
                                         completionJob = scope.launch {
-                                            delay(ThingsMotion.LONG.toLong())
+                                            delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong())
                                             complete()
                                         }
                                     }

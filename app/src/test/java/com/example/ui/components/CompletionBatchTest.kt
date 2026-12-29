@@ -1,6 +1,9 @@
 package com.example.ui.components
 
 import com.example.ui.theme.ThingsMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -33,5 +36,21 @@ class CompletionBatchTest {
         assertFalse(deleted)
         delay(ThingsMotion.LONG * 2L)
         assertTrue(deleted)
+    }
+
+    @Test
+    fun dateChangeAfterPauseAndNotLostWithScreen() = runBlocking {
+        var changed = 0
+        CompletionBatch(this).afterPause { changed++ }
+        delay(ThingsMotion.FAST.toLong())
+        assertEquals(0, changed)
+        delay(ThingsMotion.LONG.toLong())
+        assertEquals(1, changed)
+        // Экран закрыли до конца паузы — дата всё равно записана
+        val screen = Job()
+        CompletionBatch(CoroutineScope(coroutineContext + screen)).afterPause { changed++ }
+        delay(ThingsMotion.FAST.toLong())
+        screen.cancelAndJoin()
+        assertEquals(2, changed)
     }
 }

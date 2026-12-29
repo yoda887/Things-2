@@ -42,7 +42,7 @@ interface CategoryListScreenActions {
  * @param state состояние экрана на момент события (выбранные и показанные задачи)
  * @param allTasks все задачи — по ним ищутся копии и шаблоны повторов
  * @param untitledTaskTitle название задачи, сохранённой без названия
- * @param completionBatch пауза перед завершением и удалением выбранных
+ * @param completionBatch пауза перед завершением, удалением и сменой даты выбранных
  */
 fun handleCategoryListEvent(
     event: ThingsCategoryListEvent,
@@ -249,9 +249,11 @@ fun handleCategoryListEvent(
         }
         is ThingsCategoryListEvent.BatchScheduleTasks -> batch { selected ->
             val parts = com.example.domain.edits.MixedSelection.split(selected)
-            viewModel.batchScheduleTasks(parts.tasks, event.startDate, event.isTonight, event.section)
-            parts.projects.forEach {
-                viewModel.editProject(it, com.example.domain.edits.ProjectEdit.Start(event.section, event.startDate, event.isTonight))
+            completionBatch.afterPause {
+                viewModel.batchScheduleTasks(parts.tasks, event.startDate, event.isTonight, event.section)
+                parts.projects.forEach {
+                    viewModel.editProject(it, com.example.domain.edits.ProjectEdit.Start(event.section, event.startDate, event.isTonight))
+                }
             }
         }
         is ThingsCategoryListEvent.BatchMoveTasksToNewProject -> batchWithHeadings { headings, tasks ->

@@ -2,7 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.example.ui.theme.ThingsMotion
+import com.example.ui.theme.ThingsListMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Отмеченные чекбоксом задачи уходят из списка группой, как в Things: после отметки задача ещё
- * [ThingsMotion.LONG] видна выполненной, и каждая новая отметка за это время продлевает паузу для всех. Когда
+ * [ThingsListMotion.LEAVE_PAUSE_MS] видна выполненной, и каждая новая отметка за это время продлевает паузу для всех. Когда
  * пауза истекла, все отмеченные завершаются разом и исчезают вместе, а не по одной.
  *
  * Живёт на уровне экрана ([LocalCompletionBatch]): строка может уйти из композиции раньше, чем пауза кончится, —
@@ -44,7 +44,7 @@ class CompletionBatch(private val scope: CoroutineScope) {
     fun complete(ids: Collection<String>, action: (Set<String>) -> Unit) {
         completing.addAll(ids)
         scope.launch {
-            delay(ThingsMotion.LONG.toLong())
+            delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
             val left = ids.filterTo(HashSet()) { it in completing }
             completing.removeAll(left)
             action(left)
@@ -60,15 +60,26 @@ class CompletionBatch(private val scope: CoroutineScope) {
     fun delete(ids: Collection<String>, action: () -> Unit) {
         deleting.addAll(ids)
         scope.launch {
-            delay(ThingsMotion.LONG.toLong())
+            delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
             action()
+        }
+    }
+
+    /** Смена даты: [action] — после той же паузы. Экран закрылся раньше — сразу, чтобы выбранная дата не потерялась */
+    fun afterPause(action: () -> Unit) {
+        scope.launch {
+            try {
+                delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
+            } finally {
+                action()
+            }
         }
     }
 
     private fun restart() {
         timer?.cancel()
         timer = scope.launch {
-            delay(ThingsMotion.LONG.toLong())
+            delay(ThingsListMotion.LEAVE_PAUSE_MS.toLong())
             val batch = pending.values.toList()
             pending.clear()
             batch.forEach { it() }

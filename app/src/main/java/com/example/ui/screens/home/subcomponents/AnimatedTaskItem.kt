@@ -648,8 +648,8 @@ fun AnimatedTaskItem(
                                 delay(com.example.ui.theme.AnimationConstants.TASK_EXPANSION_DURATION_MS)
                                 // 2. Включаем серое закрашивание серым кругом от чекбокса и серость текста (как при чекбоксе)
                                 onDeletedTaskIdAdd(task.id)
-                                // 3. Ждём 500 мс (стандартный таймер выполнения чекбокса)
-                                delay(ThingsMotion.LONG.toLong())
+                                // 3. Ждём общую паузу ухода, как у чекбокса
+                                delay(com.example.ui.theme.ThingsListMotion.LEAVE_PAUSE_MS.toLong())
                                 // 4. Удаляем задачу из ViewModel -> animateItem растворяет серую карточку и подтягивает задачи
                                 if (pendingDelete) {
                                     pendingDelete = false
