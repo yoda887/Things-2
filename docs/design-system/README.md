@@ -10,7 +10,7 @@
 | --- | --- |
 | [Tokens.md](Tokens.md) | все токены таблицами, с именами в Kotlin |
 | [tokens.json](tokens.json) | те же токены машиночитаемо (формат дизайн-системы Claude: списки `{name, value, usage}`, цвета по темам `light` / `dark`) |
-| [Motion.md](Motion.md) | длительности, кривые и пружины анимаций |
+| [Motion.md](Motion.md) | требования к анимации списков; длительности, кривые и пружины |
 | [components/](components) | спецификация каждого компонента |
 | [assets/icons/](assets/icons) | иконки из `AppIcons.kt` в SVG |
 | [assets/logos/](assets/logos) | иконка приложения в SVG |
